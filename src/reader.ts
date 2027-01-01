@@ -1225,6 +1225,22 @@ export async function mountReader(
     }
     if (hasTextSelection()) return;
     const target = event.target as Element | null;
+    const chapterLink = target?.closest?.('a[data-kr-chapter]') as HTMLAnchorElement | null;
+    if (chapterLink && content.contains(chapterLink)) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+        return;
+      }
+      const chapterId = chapterLink.dataset.krChapter;
+      if (!chapterId || loader.getChapterIndex(chapterId) === -1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      drawer.close(false);
+      settingsPopover.close(false);
+      noteDialog.close(false);
+      footnotePopover.close(false);
+      void goToChapter(chapterId, { anchor: chapterLink.dataset.krAnchor || undefined });
+      return;
+    }
     const mark = target?.closest?.('mark.kr-highlight[data-note-id]') as HTMLElement | null;
     if (!mark || !content.contains(mark)) return;
     const noteId = mark.dataset.noteId;

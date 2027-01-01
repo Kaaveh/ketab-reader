@@ -314,4 +314,59 @@ describe('mountReader integration', () => {
     expect((container.querySelector('.kr-drawer') as HTMLElement).hidden).toBe(true);
     reader.destroy();
   });
+
+  it('intercepts a[data-kr-chapter] clicks for in-reader navigation and ignores modified clicks or selections', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === 'https://example.test/fa/ch1.html') {
+          return new Response(
+            '<p><a href="https://example.test/other" data-kr-chapter="ch-2" data-kr-anchor="sec-1">رجوع به فصل ۲</a></p>',
+            { status: 200 },
+          );
+        }
+        if (url === 'https://example.test/fa/ch2.html') {
+          return new Response('<p id="sec-1">بخش اول فصل دوم</p>', { status: 200 });
+        }
+        return new Response('not found', { status: 404 });
+      }),
+    );
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    const reader = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'chapter-link-test',
+    });
+
+    const link = container.querySelector('a[data-kr-chapter]') as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+
+    const modifiedClick = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    link.dispatchEvent(modifiedClick);
+    expect(modifiedClick.defaultPrevented).toBe(false);
+    expect(reader.getLocation().chapterId).toBe('ch-1');
+
+    const selSpy = vi.spyOn(globalThis, 'getSelection').mockReturnValue({
+      isCollapsed: false,
+      toString: () => 'متن',
+    } as Selection);
+    const selectedClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(selectedClick);
+    expect(selectedClick.defaultPrevented).toBe(false);
+    expect(reader.getLocation().chapterId).toBe('ch-1');
+    selSpy.mockRestore();
+
+    const normalClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(normalClick);
+    expect(normalClick.defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      expect(reader.getLocation().chapterId).toBe('ch-2');
+    });
+    reader.destroy();
+  });
 });
