@@ -70,18 +70,6 @@
   --kr-dialog-border: #d5c7ab;
   --kr-accent: #219693;
   --kr-danger: #c0392b;
-
-  /* Highlight swatch & mark palette */
-  --kr-swatch-yellow: #e6c84f;
-  --kr-swatch-green: #5bb974;
-  --kr-swatch-blue: #5aa9e6;
-  --kr-swatch-pink: #e882a6;
-  --kr-swatch-olive: #a09656;
-  --kr-hl-yellow: rgba(230, 200, 79, 0.35);
-  --kr-hl-green: rgba(91, 185, 116, 0.35);
-  --kr-hl-blue: rgba(90, 169, 230, 0.35);
-  --kr-hl-pink: rgba(232, 130, 166, 0.35);
-  --kr-hl-olive: rgba(160, 150, 86, 0.35);
 }
 
 .kr-root[data-theme='gray'] {

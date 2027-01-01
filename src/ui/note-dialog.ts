@@ -6,6 +6,7 @@ import type { HighlightColorId, HighlightNote, LocaleStrings } from '../types';
 import { createIcon } from './icons';
 
 const SELECTION_DEBOUNCE_MS = 350;
+let confirmMsgSeq = 0;
 
 export interface NoteSubmitPayload {
   existingId?: string;
@@ -39,9 +40,16 @@ export interface NoteDialogController {
 }
 
 function isIgnoredSelectionTarget(target: EventTarget | null): boolean {
-  if (!target || typeof (target as Element).closest !== 'function') return false;
+  if (!target) return false;
+  const el =
+    target instanceof Element
+      ? target
+      : typeof (target as Node).parentElement !== 'undefined'
+        ? (target as Node).parentElement
+        : null;
+  if (!el || typeof el.closest !== 'function') return false;
   return Boolean(
-    (target as Element).closest(
+    el.closest(
       'a, button, input, textarea, select, [role="dialog"], [role="doc-noteref"], .footnotes, section.footnotes',
     ),
   );
@@ -128,8 +136,10 @@ export function createNoteDialog(opts: NoteDialogOptions): NoteDialogController 
   confirmEl.hidden = true;
 
   const confirmMsg = document.createElement('p');
+  confirmMsg.id = `kr-confirm-msg-${++confirmMsgSeq}`;
   confirmMsg.className = 'kr-confirm-text';
   confirmMsg.textContent = strings.eraseConfirmText;
+  confirmEl.setAttribute('aria-describedby', confirmMsg.id);
 
   const confirmActions = document.createElement('div');
   confirmActions.className = 'kr-confirm-actions';
@@ -378,6 +388,17 @@ export function createNoteDialog(opts: NoteDialogOptions): NoteDialogController 
       }
       return;
     }
+    if (confirmOpen && event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        (active === confirmDeleteBtn ? confirmCancelBtn : confirmDeleteBtn).focus();
+      } else {
+        (active === confirmCancelBtn ? confirmDeleteBtn : confirmCancelBtn).focus();
+      }
+      return;
+    }
     if (!confirmOpen && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       event.stopPropagation();
@@ -420,14 +441,12 @@ export function createNoteDialog(opts: NoteDialogOptions): NoteDialogController 
   const onEraserClick = () => openConfirm();
   const onConfirmCancelClick = () => closeConfirm(true);
   const onConfirmDeleteClick = () => handleConfirmDelete();
-  const onConfirmBackdropClick = () => closeConfirm(true);
 
   submitBtn.addEventListener('click', onSubmitClick);
   cancelBtn.addEventListener('click', onCancelClick);
   eraserBtn.addEventListener('click', onEraserClick);
   confirmCancelBtn.addEventListener('click', onConfirmCancelClick);
   confirmDeleteBtn.addEventListener('click', onConfirmDeleteClick);
-  confirmBackdrop.addEventListener('click', onConfirmBackdropClick);
   content.addEventListener('mouseup', onMouseUp);
   content.addEventListener('touchend', onTouchEnd, { passive: true });
   document.addEventListener('selectionchange', onSelectionChange);
@@ -456,7 +475,6 @@ export function createNoteDialog(opts: NoteDialogOptions): NoteDialogController 
       eraserBtn.removeEventListener('click', onEraserClick);
       confirmCancelBtn.removeEventListener('click', onConfirmCancelClick);
       confirmDeleteBtn.removeEventListener('click', onConfirmDeleteClick);
-      confirmBackdrop.removeEventListener('click', onConfirmBackdropClick);
       content.removeEventListener('mouseup', onMouseUp);
       content.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('selectionchange', onSelectionChange);

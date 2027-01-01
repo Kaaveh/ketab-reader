@@ -1,6 +1,95 @@
 import { formatDate, formatNumber } from '../locales';
-import { sanitizeBookmark, sanitizeNote } from '../storage';
-import type { Bookmark, ChapterRef, HighlightNote, LocaleStrings } from '../types';
+import { HIGHLIGHT_COLORS } from '../storage';
+import type {
+  Bookmark,
+  ChapterRef,
+  HighlightColorId,
+  HighlightNote,
+  LocaleStrings,
+} from '../types';
+
+const VALID_COLORS = new Set<string>(HIGHLIGHT_COLORS);
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function validateStrictBookmark(item: unknown): Bookmark {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Invalid bookmark entry in import file.');
+  }
+  const b = item as Record<string, unknown>;
+  if (
+    typeof b.id !== 'string' ||
+    !b.id ||
+    typeof b.chapterId !== 'string' ||
+    !b.chapterId ||
+    typeof b.chapterTitle !== 'string' ||
+    !isFiniteNumber(b.anchorOffset) ||
+    b.anchorOffset < 0 ||
+    !isFiniteNumber(b.pageLabel) ||
+    b.pageLabel < 1 ||
+    typeof b.excerpt !== 'string' ||
+    !isFiniteNumber(b.createdAt)
+  ) {
+    throw new Error('Invalid bookmark entry in import file.');
+  }
+  return {
+    id: b.id,
+    chapterId: b.chapterId,
+    chapterTitle: b.chapterTitle,
+    anchorOffset: b.anchorOffset,
+    pageLabel: Math.round(b.pageLabel),
+    excerpt: b.excerpt,
+    createdAt: b.createdAt,
+  };
+}
+
+function validateStrictNote(item: unknown): HighlightNote {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('Invalid note entry in import file.');
+  }
+  const n = item as Record<string, unknown>;
+  if (
+    typeof n.id !== 'string' ||
+    !n.id ||
+    typeof n.chapterId !== 'string' ||
+    !n.chapterId ||
+    typeof n.chapterTitle !== 'string' ||
+    typeof n.quote !== 'string' ||
+    !n.quote ||
+    typeof n.prefix !== 'string' ||
+    typeof n.suffix !== 'string' ||
+    !isFiniteNumber(n.startOffset) ||
+    n.startOffset < 0 ||
+    !isFiniteNumber(n.endOffset) ||
+    n.endOffset < n.startOffset ||
+    typeof n.color !== 'string' ||
+    !VALID_COLORS.has(n.color) ||
+    typeof n.note !== 'string' ||
+    !isFiniteNumber(n.pageLabel) ||
+    n.pageLabel < 1 ||
+    !isFiniteNumber(n.createdAt) ||
+    !isFiniteNumber(n.updatedAt)
+  ) {
+    throw new Error('Invalid note entry in import file.');
+  }
+  return {
+    id: n.id,
+    chapterId: n.chapterId,
+    chapterTitle: n.chapterTitle,
+    quote: n.quote,
+    prefix: n.prefix,
+    suffix: n.suffix,
+    startOffset: Math.floor(n.startOffset),
+    endOffset: Math.floor(n.endOffset),
+    color: n.color as HighlightColorId,
+    note: n.note,
+    pageLabel: Math.round(n.pageLabel),
+    createdAt: n.createdAt,
+    updatedAt: n.updatedAt,
+  };
+}
 import { extractExcerpt } from './bookmarks-pane';
 import { createIcon } from './icons';
 
@@ -44,7 +133,10 @@ export function buildExportPayload(
   };
 }
 
-export function parseImportPayload(raw: string): ParsedImportPayload {
+export function parseImportPayload(
+  raw: string,
+  expectedBookId?: string,
+): ParsedImportPayload {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -61,29 +153,17 @@ export function parseImportPayload(raw: string): ParsedImportPayload {
   if (typeof obj.bookId !== 'string' || !obj.bookId) {
     throw new Error('Invalid export format: missing bookId.');
   }
+  if (expectedBookId && obj.bookId !== expectedBookId) {
+    throw new Error(`Backup belongs to book "${obj.bookId}", not "${expectedBookId}".`);
+  }
   if (!Array.isArray(obj.bookmarks) || !Array.isArray(obj.notes)) {
     throw new Error('Invalid export format: bookmarks and notes must be arrays.');
   }
 
-  const bookmarks: Bookmark[] = [];
-  for (const item of obj.bookmarks) {
-    const bm = sanitizeBookmark(item);
-    if (!bm) {
-      throw new Error('Invalid bookmark entry in import file.');
-    }
-    bookmarks.push(bm);
-  }
-
-  const notes: HighlightNote[] = [];
-  for (const item of obj.notes) {
-    const note = sanitizeNote(item);
-    if (!note) {
-      throw new Error('Invalid note entry in import file.');
-    }
-    notes.push(note);
-  }
-
-  return { bookmarks, notes };
+  return {
+    bookmarks: obj.bookmarks.map(validateStrictBookmark),
+    notes: obj.notes.map(validateStrictNote),
+  };
 }
 
 export function mergeById<T extends { id: string; createdAt?: number; updatedAt?: number }>(
@@ -129,7 +209,7 @@ export interface NotesPaneOptions {
   getExportData: () => { bookmarks: readonly Bookmark[]; notes: readonly HighlightNote[] };
   onNavigate: (note: HighlightNote) => void;
   onEdit: (note: HighlightNote) => void;
-  onImport: (rawJson: string) => { addedNotes: number; addedBookmarks: number };
+  onImport: (rawJson: string) => { syncedNotes: number; syncedBookmarks: number };
 }
 
 export interface NotesPaneController {
@@ -201,7 +281,7 @@ export function createNotesPane(opts: NotesPaneOptions): NotesPaneController {
       .text()
       .then((text) => {
         const result = onImport(text);
-        const total = result.addedNotes + result.addedBookmarks;
+        const total = result.syncedNotes + result.syncedBookmarks;
         const msg = lang.toLowerCase().startsWith('fa')
           ? `${formatNumber(total, lang)} مورد همگام‌سازی شد.`
           : `Synced ${formatNumber(total, lang)} item${total === 1 ? '' : 's'}.`;

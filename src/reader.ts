@@ -363,7 +363,7 @@ export async function mountReader(
       void navigateToNote(note, true);
     },
     onImport: (rawJson) => {
-      const incoming = parseImportPayload(rawJson);
+      const incoming = parseImportPayload(rawJson, manifest.id);
       bookmarks = mergeById(bookmarks, incoming.bookmarks);
       notes = mergeById(notes, incoming.notes);
       saveBookmarks(storage, prefix, manifest.id, bookmarks);
@@ -376,8 +376,8 @@ export async function mountReader(
         syncNotePageLabels();
       }
       return {
-        addedNotes: incoming.notes.length,
-        addedBookmarks: incoming.bookmarks.length,
+        syncedNotes: incoming.notes.length,
+        syncedBookmarks: incoming.bookmarks.length,
       };
     },
   });
@@ -1074,11 +1074,14 @@ export async function mountReader(
   async function navigateToNote(note: HighlightNote, openEditor: boolean): Promise<void> {
     const idx = loader.getChapterIndex(note.chapterId);
     if (idx === -1) return;
-    if (idx !== chapterIndex || !content.innerHTML) {
+    const needsLoad = idx !== chapterIndex || !content.innerHTML;
+    if (needsLoad) {
       await loadAndRenderChapter(idx, { anchorOffset: note.startOffset });
     }
     if (destroyed) return;
-    applyChapterHighlights();
+    if (!needsLoad) {
+      applyChapterHighlights();
+    }
     const range = findHighlightRange(content, note.id);
     if (range) {
       const rect = range.getBoundingClientRect();

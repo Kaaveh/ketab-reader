@@ -291,6 +291,54 @@ describe('note dialog & erase confirmation flow', () => {
     expect(dialog.isOpen()).toBe(false);
     dialog.destroy();
   });
+
+  it('ignores Text-node selections inside links and footnotes', () => {
+    vi.useFakeTimers();
+    const { content, dialog } = setupDialog(390);
+    content.innerHTML =
+      '<p><a href="#fn1">link text</a></p><section class="footnotes"><p>footnote body</p></section>';
+
+    for (const selector of ['a', '.footnotes p']) {
+      const textNode = content.querySelector(selector)!.firstChild as Text;
+      const range = document.createRange();
+      range.setStart(textNode, 0);
+      range.setEnd(textNode, textNode.data.length);
+      const sel = globalThis.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      content.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      expect(dialog.isOpen()).toBe(false);
+
+      document.dispatchEvent(new Event('selectionchange'));
+      vi.advanceTimersByTime(360);
+      expect(dialog.isOpen()).toBe(false);
+    }
+    dialog.destroy();
+  });
+
+  it('wires aria-describedby and traps Tab focus inside the confirm modal', () => {
+    const { dialog } = setupDialog(1280);
+    dialog.openForEdit(makeNote({ id: 'trap-1' }));
+    dialog.openConfirm();
+
+    const descId = dialog.confirmEl.getAttribute('aria-describedby');
+    expect(descId).toBeTruthy();
+    expect(dialog.confirmEl.querySelector(`#${descId}`)?.textContent).toBe(
+      enStrings.eraseConfirmText,
+    );
+
+    const cancelBtn = dialog.confirmEl.querySelector('.kr-confirm-cancel') as HTMLButtonElement;
+    const deleteBtn = dialog.confirmEl.querySelector('.kr-confirm-delete') as HTMLButtonElement;
+    expect(document.activeElement).toBe(cancelBtn);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(deleteBtn);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(cancelBtn);
+    dialog.destroy();
+  });
 });
 
 describe('notes pane & JSON export/import', () => {
@@ -314,7 +362,7 @@ describe('notes pane & JSON export/import', () => {
       getExportData: () => ({ bookmarks: [], notes: [n1, n2, n3] }),
       onNavigate: vi.fn(),
       onEdit: vi.fn(),
-      onImport: () => ({ addedNotes: 0, addedBookmarks: 0 }),
+      onImport: () => ({ syncedNotes: 0, syncedBookmarks: 0 }),
     });
     pane.render([n1, n2, n3]);
     expect(pane.el.textContent).toContain('(بدون یادداشت)');
@@ -322,10 +370,11 @@ describe('notes pane & JSON export/import', () => {
 
   it('validates JSON import schema strictly and rejects malformed payloads', () => {
     const payload = buildExportPayload('book-1', [makeBookmark()], [makeNote({ note: 'Saved' })]);
-    const parsed = parseImportPayload(JSON.stringify(payload));
+    const parsed = parseImportPayload(JSON.stringify(payload), 'book-1');
     expect(parsed.bookmarks).toHaveLength(1);
     expect(parsed.notes).toHaveLength(1);
 
+    expect(() => parseImportPayload(JSON.stringify(payload), 'book-2')).toThrow(/book-1/);
     expect(() => parseImportPayload('{bad')).toThrow();
     expect(() => parseImportPayload('[]')).toThrow();
     expect(() => parseImportPayload(JSON.stringify({ ...payload, version: 2 }))).toThrow();
@@ -333,6 +382,21 @@ describe('notes pane & JSON export/import', () => {
     expect(() => parseImportPayload(JSON.stringify({ ...payload, notes: 'not-array' }))).toThrow();
     expect(() =>
       parseImportPayload(JSON.stringify({ ...payload, notes: [{ id: 'x', chapterId: 'ch1' }] })),
+    ).toThrow();
+    expect(() =>
+      parseImportPayload(
+        JSON.stringify({ ...payload, notes: [makeNote({ color: 'purple' as never })] }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseImportPayload(
+        JSON.stringify({ ...payload, notes: [makeNote({ startOffset: 'bad' as never })] }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseImportPayload(
+        JSON.stringify({ ...payload, notes: [makeNote({ note: 123 as never })] }),
+      ),
     ).toThrow();
   });
 
