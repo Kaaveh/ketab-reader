@@ -114,11 +114,11 @@ export interface HighlightNote {
 
 ## Acceptance criteria
 
-- [ ] Selecting text on desktop (`mouseup`) or mobile (`selectionchange`) opens the unified Highlight & Note popover clamped cleanly inside the viewport without blocking native copy.
-- [ ] All 5 color swatches apply cleanly across paragraphs and inline formatting (`<em>`/`<strong>`) and remain legible in all 4 themes (`white`, `cream`, `gray`, `black`).
-- [ ] Clicking an existing highlight reopens edit mode with the eraser button visible; erasing requires confirmation and cleanly unwraps DOM `<mark>` nodes.
-- [ ] Highlights survive page reload, font size/line spacing changes, spread toggles, and minor prefix text shifts.
-- [ ] Notes tab lists highlights & notes sorted by book order with localized page numbers and Jalali/Gregorian dates; clicking jumps directly to the highlight.
-- [ ] Export downloads valid JSON and Import validates + merges without losing existing notes or bookmarks.
-- [ ] `README.md` and MIT `LICENSE` are complete; `npx tsc --noEmit && npm test && npm run build` pass cleanly.
-- [ ] Ready to tag `v0.1.0` after merge.
+- [x] Selecting text on desktop (`mouseup`) or mobile (`selectionchange`) opens the unified Highlight & Note popover clamped cleanly inside the viewport without blocking native copy.
+- [x] All 5 color swatches apply cleanly across paragraphs and inline formatting (`<em>`/`<strong>`) and remain legible in all 4 themes (`white`, `cream`, `gray`, `black`).
+- [x] Clicking an existing highlight reopens edit mode with the eraser button visible; erasing requires confirmation and cleanly unwraps DOM `<mark>` nodes.
+- [x] Highlights survive page reload, font size/line spacing changes, spread toggles, and minor prefix text shifts.
+- [x] Notes tab lists highlights & notes sorted by book order with localized page numbers and Jalali/Gregorian dates; clicking jumps directly to the highlight.
+- [x] Export downloads valid JSON and Import validates + merges without losing existing notes or bookmarks.
+- [x] `README.md` and MIT `LICENSE` are complete; `npx tsc --noEmit && npm test && npm run build` pass cleanly.
+- [x] Ready to tag `v0.1.0` after merge.
