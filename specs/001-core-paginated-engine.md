@@ -229,12 +229,12 @@ export interface ReaderInstance {
 
 ## Acceptance criteria
 
-- [ ] `npx tsc --noEmit`, `npm test`, and `npm run build` pass with zero errors and zero runtime dependencies in `package.json`.
-- [ ] `dist/` exports ESM JS, single CSS file, and `.d.ts` declarations (`mountReader` and `<ketab-reader>`).
-- [ ] Demo renders both a Persian RTL fixture (2-page spread on desktop, right-to-left stepping) and an English LTR fixture (2-page spread on desktop, left-to-right stepping).
-- [ ] `nextPage()` / `prevPage()` step cleanly across chapter boundaries without skipping or duplicating pages.
-- [ ] Resizing the viewport or changing spread mode keeps the reader anchored to the same paragraph/text offset.
-- [ ] Seekbar drag previews the target chapter title and jumps cleanly on release; page counter updates with localized digits.
-- [ ] `localStorage` restores the last position on reload, overridden cleanly when `initialLocation` is passed.
-- [ ] `onLocationChange` fires with valid `LocationState` on every page turn and chapter jump.
-- [ ] Unit tests cover pagination stride/clamp math, RTL/LTR keyboard mapping, Persian digit/Jalali formatting, storage fallback, and anchor restoration.
+- [x] `npx tsc --noEmit`, `npm test`, and `npm run build` pass with zero errors and zero runtime dependencies in `package.json`.
+- [x] `dist/` exports ESM JS, single CSS file, and `.d.ts` declarations (`mountReader` and `<ketab-reader>`).
+- [x] Demo renders both a Persian RTL fixture (2-page spread on desktop, right-to-left stepping) and an English LTR fixture (2-page spread on desktop, left-to-right stepping).
+- [x] `nextPage()` / `prevPage()` step cleanly across chapter boundaries without skipping or duplicating pages.
+- [x] Resizing the viewport or changing spread mode keeps the reader anchored to the same paragraph/text offset.
+- [x] Seekbar drag previews the target chapter title and jumps cleanly on release; page counter updates with localized digits.
+- [x] `localStorage` restores the last position on reload, overridden cleanly when `initialLocation` is passed.
+- [x] `onLocationChange` fires with valid `LocationState` on every page turn and chapter jump.
+- [x] Unit tests cover pagination stride/clamp math, RTL/LTR keyboard mapping, Persian digit/Jalali formatting, storage fallback, and anchor restoration.
