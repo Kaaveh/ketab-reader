@@ -492,7 +492,7 @@
   inset-block-start: calc(55px + var(--kr-space-1) + env(safe-area-inset-top, 0px));
   inset-inline-end: var(--kr-space-3);
   width: min(380px, 90vw);
-  max-height: calc(100dvh - 110px);
+  max-height: calc(100dvh - 128px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--kr-border);
@@ -565,8 +565,10 @@
   cursor: pointer;
 }
 
-.kr-drawer-tab:hover {
-  color: var(--kr-text);
+@media (hover: hover) {
+  .kr-drawer-tab:hover {
+    color: var(--kr-text);
+  }
 }
 
 .kr-drawer-tab[aria-selected='true'] {
