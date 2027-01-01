@@ -5,7 +5,9 @@
   "description": "Standalone, zero-dependency, paginated book reader for Persian/RTL and English/LTR books.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": {
