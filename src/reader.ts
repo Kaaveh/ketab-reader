@@ -1238,7 +1238,12 @@ export async function mountReader(
       settingsPopover.close(false);
       noteDialog.close(false);
       footnotePopover.close(false);
-      void goToChapter(chapterId, { anchor: chapterLink.dataset.krAnchor || undefined });
+      clearSearchFlash();
+      void goToChapter(chapterId, { anchor: chapterLink.dataset.krAnchor || undefined }).then(
+        () => {
+          if (!destroyed) root.focus();
+        },
+      );
       return;
     }
     const mark = target?.closest?.('mark.kr-highlight[data-note-id]') as HTMLElement | null;

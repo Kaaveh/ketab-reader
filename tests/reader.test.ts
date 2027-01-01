@@ -315,13 +315,13 @@ describe('mountReader integration', () => {
     reader.destroy();
   });
 
-  it('intercepts a[data-kr-chapter] clicks for in-reader navigation and ignores modified clicks or selections', async () => {
+  it('intercepts a[data-kr-chapter] clicks for in-reader navigation and ignores modified clicks, selections, or unknown chapters', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
         if (url === 'https://example.test/fa/ch1.html') {
           return new Response(
-            '<p><a href="https://example.test/other" data-kr-chapter="ch-2" data-kr-anchor="sec-1">رجوع به فصل ۲</a></p>',
+            '<p><a href="https://example.test/other" data-kr-chapter="ch-2" data-kr-anchor="sec-1">رجوع به فصل ۲</a> <a href="https://example.test/missing" data-kr-chapter="ch-missing">فصل نامعلوم</a> <a href="#fn1" role="doc-noteref" data-kr-chapter="ch-2">پانویس</a></p><aside id="fn1">متن پانویس</aside>',
             { status: 200 },
           );
         }
@@ -339,7 +339,9 @@ describe('mountReader integration', () => {
       storagePrefix: 'chapter-link-test',
     });
 
-    const link = container.querySelector('a[data-kr-chapter]') as HTMLAnchorElement;
+    const link = container.querySelector('a[data-kr-chapter="ch-2"]:not([role])') as HTMLAnchorElement;
+    const unknownLink = container.querySelector('a[data-kr-chapter="ch-missing"]') as HTMLAnchorElement;
+    const footnoteLink = container.querySelector('a[role="doc-noteref"]') as HTMLAnchorElement;
     expect(link).not.toBeNull();
 
     const modifiedClick = new MouseEvent('click', {
@@ -349,6 +351,15 @@ describe('mountReader integration', () => {
     });
     link.dispatchEvent(modifiedClick);
     expect(modifiedClick.defaultPrevented).toBe(false);
+    expect(reader.getLocation().chapterId).toBe('ch-1');
+
+    const middleClick = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      button: 1,
+    });
+    link.dispatchEvent(middleClick);
+    expect(middleClick.defaultPrevented).toBe(false);
     expect(reader.getLocation().chapterId).toBe('ch-1');
 
     const selSpy = vi.spyOn(globalThis, 'getSelection').mockReturnValue({
@@ -361,12 +372,26 @@ describe('mountReader integration', () => {
     expect(reader.getLocation().chapterId).toBe('ch-1');
     selSpy.mockRestore();
 
+    const unknownClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    unknownLink.dispatchEvent(unknownClick);
+    expect(unknownClick.defaultPrevented).toBe(false);
+    expect(reader.getLocation().chapterId).toBe('ch-1');
+
+    const fnClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    footnoteLink.dispatchEvent(fnClick);
+    expect(fnClick.defaultPrevented).toBe(true);
+    expect(reader.getLocation().chapterId).toBe('ch-1');
+    expect((container.querySelector('.kr-footnote-popover') as HTMLElement).hidden).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect((container.querySelector('.kr-footnote-popover') as HTMLElement).hidden).toBe(true);
+
     const normalClick = new MouseEvent('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(normalClick);
     expect(normalClick.defaultPrevented).toBe(true);
     await vi.waitFor(() => {
       expect(reader.getLocation().chapterId).toBe('ch-2');
     });
+    expect(document.activeElement).toBe(container.querySelector('.kr-root'));
     reader.destroy();
   });
 });
