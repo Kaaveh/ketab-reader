@@ -246,4 +246,72 @@ describe('mountReader integration', () => {
     });
     reader.destroy();
   });
+
+  it('opens unified drawer, shows empty notes placeholder, and persists dog-ear bookmarks', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const reader = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'drawer-test',
+    });
+
+    const tocBtn = container.querySelector('.kr-toc-btn') as HTMLButtonElement;
+    expect(tocBtn.disabled).toBe(false);
+    tocBtn.click();
+    const drawer = container.querySelector('.kr-drawer') as HTMLElement;
+    expect(drawer.hidden).toBe(false);
+
+    (drawer.querySelector('[data-drawer-tab="notes"]') as HTMLButtonElement).click();
+    expect(drawer.querySelector('.kr-notes-pane')?.textContent).toContain('هنوز یادداشتی ثبت نشده است');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(drawer.hidden).toBe(true);
+
+    const dogEar = container.querySelector('.kr-bookmark-btn') as HTMLButtonElement;
+    expect(dogEar.getAttribute('aria-pressed')).toBe('false');
+    dogEar.click();
+    expect(dogEar.getAttribute('aria-pressed')).toBe('true');
+
+    tocBtn.click();
+    (drawer.querySelector('[data-drawer-tab="bookmarks"]') as HTMLButtonElement).click();
+    expect(drawer.querySelector('.kr-bookmark-item')).not.toBeNull();
+    reader.destroy();
+
+    const reloaded = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'drawer-test',
+    });
+    expect(
+      container.querySelector('.kr-bookmark-btn')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    reloaded.destroy();
+  });
+
+  it('searches via lazy chapter fallback, renders mark snippet, and jumps to matched chapter', async () => {
+    vi.useFakeTimers();
+    const container = document.createElement('div');
+    document.body.append(container);
+    const reader = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'search-int-test',
+    });
+
+    (container.querySelector('.kr-search-btn') as HTMLButtonElement).click();
+    const input = container.querySelector('.kr-search-input') as HTMLInputElement;
+    input.value = 'عبور';
+    input.dispatchEvent(new Event('input'));
+
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.waitFor(() => {
+      const mark = container.querySelector('.kr-search-snippet mark');
+      expect(mark?.textContent).toBe('عبور');
+    });
+
+    (container.querySelector('.kr-search-row') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      expect(reader.getLocation().chapterId).toBe('ch-2');
+    });
+    expect((container.querySelector('.kr-drawer') as HTMLElement).hidden).toBe(true);
+    reader.destroy();
+  });
 });
