@@ -1,0 +1,17 @@
+{
+  "id": "demo-fa-book",
+  "title": "سفر به نور",
+  "subtitle": "نمونه آزمایشی راست‌به‌چپ",
+  "author": "نویسنده نمونه",
+  "lang": "fa",
+  "dir": "rtl",
+  "chapters": [
+    { "id": "ch-1", "title": "فصل اول: آغاز راه", "src": "ch1.html", "weight": 2 },
+    { "id": "ch-2", "title": "فصل دوم: در مسیر کوهستان", "src": "ch2.html", "weight": 2 }
+  ],
+  "toc": [
+    { "title": "فصل اول: آغاز راه", "chapterId": "ch-1" },
+    { "title": "سپیده‌دم", "chapterId": "ch-1", "anchor": "dawn" },
+    { "title": "فصل دوم: در مسیر کوهستان", "chapterId": "ch-2" }
+  ]
+}

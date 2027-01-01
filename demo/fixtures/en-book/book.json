@@ -1,0 +1,17 @@
+{
+  "id": "demo-en-book",
+  "title": "Walk to the Ridge",
+  "subtitle": "LTR Reading Fixture",
+  "author": "Sample Author",
+  "lang": "en",
+  "dir": "ltr",
+  "chapters": [
+    { "id": "ch-1", "title": "Chapter 1: First Light", "src": "ch1.html", "weight": 2 },
+    { "id": "ch-2", "title": "Chapter 2: Above the Pines", "src": "ch2.html", "weight": 2 }
+  ],
+  "toc": [
+    { "title": "Chapter 1: First Light", "chapterId": "ch-1" },
+    { "title": "The Crossroads", "chapterId": "ch-1", "anchor": "crossroads" },
+    { "title": "Chapter 2: Above the Pines", "chapterId": "ch-2" }
+  ]
+}
