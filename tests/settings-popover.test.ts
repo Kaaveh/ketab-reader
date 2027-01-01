@@ -119,6 +119,7 @@ describe('settings popover and mobile UX', () => {
     settingsBtn.click();
     expect(popover.hidden).toBe(false);
     expect(settingsBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(popover.querySelector('[data-theme-swatch="cream"]'));
 
     // Persian swatch preview glyph
     const blackSwatch = popover.querySelector('[data-theme-swatch="black"]') as HTMLButtonElement;
@@ -232,6 +233,45 @@ describe('settings popover and mobile UX', () => {
       stage.dispatchEvent(new MouseEvent('click', { clientX: 195, bubbles: true }));
       expect(root.dataset.chromeHidden).toBe('true');
       expect(container.querySelector('.kr-header')?.getAttribute('aria-hidden')).toBe('true');
+      expect((container.querySelector('.kr-header') as HTMLElement).inert).toBe(true);
+      expect((container.querySelector('.kr-footer') as HTMLElement).inert).toBe(true);
+
+      // Outside click dismissing Settings must not toggle chrome or turn page
+      const settingsBtn = container.querySelector('.kr-settings-btn') as HTMLButtonElement;
+      const popover = container.querySelector('.kr-settings-popover') as HTMLElement;
+      settingsBtn.click();
+      expect(popover.hidden).toBe(false);
+      stage.dispatchEvent(new MouseEvent('click', { clientX: 20, bubbles: true }));
+      expect(popover.hidden).toBe(true);
+      expect(reader.getLocation().chapterId).toBe('ch-1');
+      expect(root.dataset.chromeHidden).toBe('true');
+
+      // Interactive link clicks and active text selection do not trigger stage tap
+      const link = document.createElement('a');
+      link.href = 'https://example.test';
+      stage.append(link);
+      link.dispatchEvent(new MouseEvent('click', { clientX: 195, bubbles: true }));
+      expect(root.dataset.chromeHidden).toBe('true');
+      link.remove();
+
+      vi.spyOn(window, 'getSelection').mockReturnValue({
+        isCollapsed: false,
+        toString: () => 'selected',
+      } as Selection);
+      stage.dispatchEvent(new MouseEvent('click', { clientX: 195, bubbles: true }));
+      expect(root.dataset.chromeHidden).toBe('true');
+      vi.restoreAllMocks();
+      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 390,
+        top: 50,
+        bottom: 780,
+        width: 390,
+        height: 730,
+        x: 0,
+        y: 50,
+        toJSON: () => ({}),
+      });
 
       // Mobile RTL left 15% edge tap advances to next chapter
       stage.dispatchEvent(new MouseEvent('click', { clientX: 20, bubbles: true }));
@@ -239,6 +279,47 @@ describe('settings popover and mobile UX', () => {
 
       // Footer arrow buttons are present and wired
       (container.querySelector('.kr-footer-prev') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(reader.getLocation().chapterId).toBe('ch-1'));
+
+      reader.destroy();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+    }
+  });
+
+  it('inverts mobile edge taps for LTR books', async () => {
+    const ltrTwoCh: BookManifest = {
+      ...enManifest,
+      chapters: [
+        { id: 'ch-1', title: 'Chapter 1', src: 'https://example.test/en/ch1.html' },
+        { id: 'ch-2', title: 'Chapter 2', src: 'https://example.test/en/ch2.html' },
+      ],
+    };
+    const container = document.createElement('div');
+    document.body.append(container);
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    try {
+      const reader = await mountReader(container, {
+        src: ltrTwoCh,
+        storagePrefix: 'mob-ltr',
+      });
+      const stage = container.querySelector('.kr-stage') as HTMLElement;
+      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 390,
+        top: 50,
+        bottom: 780,
+        width: 390,
+        height: 730,
+        x: 0,
+        y: 50,
+        toJSON: () => ({}),
+      });
+
+      stage.dispatchEvent(new MouseEvent('click', { clientX: 370, bubbles: true }));
+      await vi.waitFor(() => expect(reader.getLocation().chapterId).toBe('ch-2'));
+
+      stage.dispatchEvent(new MouseEvent('click', { clientX: 20, bubbles: true }));
       await vi.waitFor(() => expect(reader.getLocation().chapterId).toBe('ch-1'));
 
       reader.destroy();

@@ -331,11 +331,14 @@ export function createSettingsPopover(
 
   let openState = false;
 
-  function onDocPointerDown(event: Event): void {
+  function onDocClick(event: MouseEvent): void {
     if (!openState) return;
     const target = event.target as Node | null;
     if (!target) return;
     if (el.contains(target) || triggerBtn.contains(target)) return;
+    // Consume outside tap in capture phase so it cannot fall through to stage clicks.
+    event.preventDefault();
+    event.stopPropagation();
     close(false);
   }
 
@@ -355,8 +358,10 @@ export function createSettingsPopover(
     el.hidden = false;
     backdrop.hidden = false;
     triggerBtn.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', onDocPointerDown);
+    document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onDocKeyDown, true);
+    const activeSwatch = swatchBtns.get(getSettings().theme) ?? swatchBtns.values().next().value;
+    activeSwatch?.focus();
   }
 
   function close(restoreFocus = false): void {
@@ -365,7 +370,7 @@ export function createSettingsPopover(
     el.hidden = true;
     backdrop.hidden = true;
     triggerBtn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', onDocPointerDown);
+    document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onDocKeyDown, true);
     if (restoreFocus && root.contains(triggerBtn)) {
       triggerBtn.focus();
@@ -376,9 +381,6 @@ export function createSettingsPopover(
     if (openState) close(true);
     else open();
   }
-
-  const onBackdropClick = () => close(false);
-  backdrop.addEventListener('click', onBackdropClick);
 
   sync(getSettings());
 
@@ -393,7 +395,6 @@ export function createSettingsPopover(
     sync,
     destroy() {
       close(false);
-      backdrop.removeEventListener('click', onBackdropClick);
     },
   };
 }

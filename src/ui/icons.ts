@@ -11,7 +11,7 @@ export type IconName =
 
 const ICON_PATHS: Record<IconName, string> = {
   contents: 'M4 6h16M4 12h16M4 18h10',
-  settings: 'M4 7h10M18 7h2M14 7a2 2 0 1 0 0 .01M4 12h4M12 12h8M10 12a2 2 0 1 0 0 .01M4 17h12M20 17h0M18 17a2 2 0 1 0 0 .01',
+  settings: 'M4 7h10M18 7h2M14 7a2 2 0 1 1 0 .01M4 12h4M12 12h8M8 12a2 2 0 1 1 0 .01M4 17h12M20 17h0M16 17a2 2 0 1 1 0 .01',
   chevronLeft: 'M15 6l-6 6 6 6',
   chevronRight: 'M9 6l6 6-6 6',
   backLeft: 'M19 12H5M11 6l-6 6 6 6',

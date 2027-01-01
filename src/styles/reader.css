@@ -206,9 +206,3 @@
     display: none;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .kr-content {
-    transition: none;
-  }
-}

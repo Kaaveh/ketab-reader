@@ -287,6 +287,7 @@
 
 .kr-settings-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--kr-space-2);
@@ -372,6 +373,7 @@
 
 .kr-seg-group {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--kr-space-1);
 }
 
@@ -530,12 +532,28 @@
     gap: var(--kr-space-1);
   }
 
+  .kr-seekbar {
+    min-height: 44px;
+  }
+
   .kr-footer-nav {
     justify-content: space-between;
   }
 
   .kr-footer-btn {
     display: inline-flex;
+  }
+
+  .kr-settings-popover {
+    inset-block-start: calc(50px + var(--kr-space-1) + env(safe-area-inset-top, 0px));
+  }
+
+  .kr-popover-close,
+  .kr-ctrl-btn,
+  .kr-reset-btn,
+  .kr-font-select {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .kr-spread-row {
@@ -575,14 +593,6 @@
     max-height: 60dvh;
     border-radius: var(--kr-radius-lg) var(--kr-radius-lg) 0 0;
     padding-block-end: calc(var(--kr-space-4) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .kr-popover-close,
-  .kr-ctrl-btn,
-  .kr-reset-btn,
-  .kr-font-select {
-    min-height: 44px;
-    min-width: 44px;
   }
 }
 

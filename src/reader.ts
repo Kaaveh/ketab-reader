@@ -38,6 +38,7 @@ import type {
 } from './types';
 import {
   createFootnotePopover,
+  escapeId,
   findFootnoteLink,
   findFootnoteTarget,
 } from './ui/footnote-popover';
@@ -50,13 +51,6 @@ import {
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
-}
-
-function escapeId(id: string): string {
-  if (typeof globalThis.CSS !== 'undefined' && typeof globalThis.CSS.escape === 'function') {
-    return globalThis.CSS.escape(id);
-  }
-  return id.replace(/([^\w-])/g, '\\$1');
 }
 
 function hasTextSelection(): boolean {
@@ -256,9 +250,8 @@ export async function mountReader(
   footerNav.append(footerPrevBtn, counter, footerNextBtn);
   footer.append(seekWrap, footerNav);
 
-  root.append(header, stage, footer);
-
-  // Popovers (mounted inside root so theme custom properties apply)
+  // Popovers (mounted inside root so theme custom properties apply;
+  // settingsPopover follows header so keyboard tab order enters it directly)
   const settingsPopover = createSettingsPopover({
     root,
     triggerBtn: settingsBtn,
@@ -277,8 +270,11 @@ export async function mountReader(
   });
 
   root.append(
+    header,
     settingsPopover.backdrop,
     settingsPopover.el,
+    stage,
+    footer,
     footnotePopover.backdrop,
     footnotePopover.el,
   );
@@ -324,6 +320,8 @@ export async function mountReader(
     root.dataset.chromeHidden = String(hidden);
     header.setAttribute('aria-hidden', String(hidden));
     footer.setAttribute('aria-hidden', String(hidden));
+    header.inert = hidden;
+    footer.inert = hidden;
   }
 
   function applySettingsToDom(): void {

@@ -3,7 +3,7 @@ import { createIcon } from './icons';
 
 const BACKLINK_TEXT_RE = /^[\u21a9\ufe0e\ufe0f\s]+$/;
 
-function escapeId(id: string): string {
+export function escapeId(id: string): string {
   if (typeof globalThis.CSS !== 'undefined' && typeof globalThis.CSS.escape === 'function') {
     return globalThis.CSS.escape(id);
   }
@@ -156,11 +156,14 @@ export function createFootnotePopover(
     el.style.top = `${Math.round(top)}px`;
   }
 
-  function onDocPointerDown(event: Event): void {
+  function onDocClick(event: MouseEvent): void {
     if (!openState) return;
     const target = event.target as Node | null;
     if (!target) return;
     if (el.contains(target) || lastTrigger?.contains(target)) return;
+    // Consume outside tap in capture phase so it cannot fall through to stage clicks.
+    event.preventDefault();
+    event.stopPropagation();
     close(false);
   }
 
@@ -178,7 +181,7 @@ export function createFootnotePopover(
     body.innerHTML = extractFootnoteHtml(targetEl, sanitizeHtml);
     if (!openState) {
       openState = true;
-      document.addEventListener('pointerdown', onDocPointerDown);
+      document.addEventListener('click', onDocClick, true);
       document.addEventListener('keydown', onDocKeyDown, true);
     }
     el.hidden = false;
@@ -192,7 +195,7 @@ export function createFootnotePopover(
     openState = false;
     el.hidden = true;
     backdrop.hidden = true;
-    document.removeEventListener('pointerdown', onDocPointerDown);
+    document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onDocKeyDown, true);
     const triggerToFocus = lastTrigger;
     lastTrigger = null;
@@ -202,9 +205,7 @@ export function createFootnotePopover(
   }
 
   const onCloseClick = () => close(true);
-  const onBackdropClick = () => close(false);
   closeBtn.addEventListener('click', onCloseClick);
-  backdrop.addEventListener('click', onBackdropClick);
 
   return {
     el,
@@ -215,7 +216,6 @@ export function createFootnotePopover(
     destroy() {
       close(false);
       closeBtn.removeEventListener('click', onCloseClick);
-      backdrop.removeEventListener('click', onBackdropClick);
     },
   };
 }

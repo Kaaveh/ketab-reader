@@ -110,10 +110,39 @@ describe('footnote popover integration', () => {
     expect(body.textContent).toContain('توضیح سفارشی از کتاب لینجی لو.');
     expect(body.textContent).not.toContain('↩');
 
+    // Close before testing missing footnote fallback
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(popover.hidden).toBe(true);
+
     // Missing footnote falls back gracefully without preventing default navigation
     const missingEvt = new MouseEvent('click', { bubbles: true, cancelable: true });
     missing.dispatchEvent(missingEvt);
     expect(missingEvt.defaultPrevented).toBe(false);
+
+    // Outside click dismisses footnote popover and consumes the event (does not toggle chrome)
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+    try {
+      const root = container.querySelector('.kr-root') as HTMLElement;
+      const stage = container.querySelector('.kr-stage') as HTMLElement;
+      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 390,
+        top: 50,
+        bottom: 780,
+        width: 390,
+        height: 730,
+        x: 0,
+        y: 50,
+        toJSON: () => ({}),
+      });
+      pandoc.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(popover.hidden).toBe(false);
+      stage.dispatchEvent(new MouseEvent('click', { clientX: 195, bubbles: true, cancelable: true }));
+      expect(popover.hidden).toBe(true);
+      expect(root.dataset.chromeHidden).not.toBe('true');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+    }
 
     reader.destroy();
   });
