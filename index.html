@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ketab-reader demo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+      }
+      .demo-switcher {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding: 0.35rem 0.75rem;
+        border-block-end: 1px solid rgba(0, 0, 0, 0.08);
+        background: #f8f9fa;
+        font-family: system-ui, sans-serif;
+        font-size: 0.78rem;
+        flex-shrink: 0;
+      }
+      .demo-switcher a {
+        padding: 0.2rem 0.6rem;
+        border-radius: 0.375rem;
+        border: 1px solid rgba(0, 0, 0, 0.16);
+        background: #fff;
+        color: #111;
+        text-decoration: none;
+      }
+      .demo-switcher a[aria-current='page'] {
+        background: #0f766e;
+        color: #fff;
+        border-color: #0f766e;
+      }
+      #app {
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+      #app .kr-root {
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="demo-switcher" aria-label="Book fixture">
+      <a href="?book=fa" id="link-fa">فارسی (RTL)</a>
+      <a href="?book=en" id="link-en">English (LTR)</a>
+    </nav>
+    <div id="app"></div>
+    <script type="module" src="/demo/main.ts"></script>
+  </body>
+</html>

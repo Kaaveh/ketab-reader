@@ -1,0 +1,32 @@
+{
+  "name": "ketab-reader",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Standalone, zero-dependency, paginated book reader for Persian/RTL and English/LTR books.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/ketab-reader.js"
+    },
+    "./style.css": "./dist/ketab-reader.css"
+  },
+  "types": "./dist/index.d.ts",
+  "module": "./dist/ketab-reader.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vite-plugin-dts": "^5.1.2",
+    "vitest": "^5.1.2"
+  }
+}
