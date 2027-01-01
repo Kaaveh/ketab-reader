@@ -1,6 +1,6 @@
 {
   "name": "ketab-reader",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "description": "Standalone, zero-dependency, paginated book reader for Persian/RTL and English/LTR books.",
   "license": "MIT",

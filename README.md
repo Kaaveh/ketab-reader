@@ -33,7 +33,7 @@ Built on native CSS multi-column pagination — no `<canvas>` text, no bloated f
 ## Quick start
 
 ```bash
-npm install git+https://github.com/Kaaveh/ketab-reader.git#v0.1.2
+npm install git+https://github.com/Kaaveh/ketab-reader.git#v0.1.3
 ```
 
 ```ts

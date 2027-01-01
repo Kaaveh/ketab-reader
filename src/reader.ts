@@ -10,6 +10,7 @@ import {
   MOBILE_BREAKPOINT,
   captureVisibleAnchorOffset,
   clampPageStart,
+  computeChapterSlideStartX,
   computeColumnLayout,
   computeGlobalProgress,
   computePageCount,
@@ -812,8 +813,14 @@ export async function mountReader(
     statusEl.hidden = false;
   }
 
-  async function waitForMediaAndFonts(): Promise<void> {
-    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+  async function waitForMediaAndFonts(): Promise<boolean> {
+    let waited = false;
+    if (
+      document.fonts &&
+      document.fonts.status !== 'loaded' &&
+      typeof document.fonts.ready?.then === 'function'
+    ) {
+      waited = true;
       try {
         await Promise.race([
           document.fonts.ready,
@@ -825,6 +832,7 @@ export async function mountReader(
     }
     const imgs = Array.from(content.querySelectorAll('img')).filter((img) => !img.complete);
     if (imgs.length > 0) {
+      waited = true;
       await Promise.race([
         Promise.all(
           imgs.map(
@@ -838,6 +846,7 @@ export async function mountReader(
         new Promise<void>((resolve) => setTimeout(resolve, 600)),
       ]);
     }
+    return waited;
   }
 
   async function loadAndRenderChapter(
@@ -848,6 +857,7 @@ export async function mountReader(
       anchorOffset?: number;
       lastSpread?: boolean;
       ratio?: number;
+      slideDelta?: 1 | -1;
     },
   ): Promise<void> {
     if (destroyed) return;
@@ -872,6 +882,8 @@ export async function mountReader(
 
     if (destroyed || seq !== loadSeq) return;
     chapterIndex = clampedIndex;
+    const prevTransition = content.style.transition;
+    content.style.transition = 'none';
     content.innerHTML = html;
     applyChapterHighlights();
     hasRendered = true;
@@ -879,13 +891,31 @@ export async function mountReader(
     pageInChapter = 0;
     measureAndApplyLayout(target);
     syncNotePageLabels();
+    if (target?.slideDelta) {
+      const cols = getColumnsPerSpread(getEffectiveSpread());
+      const finalTx = computeTranslateX(pageInChapter, currentStride, manifest.dir);
+      const startTx = computeChapterSlideStartX(
+        finalTx,
+        currentStride,
+        cols,
+        manifest.dir,
+        target.slideDelta,
+      );
+      content.style.transform = `translate3d(${startTx}px, 0, 0)`;
+      void content.offsetWidth;
+      content.style.transition = prevTransition;
+      content.style.transform = `translate3d(${finalTx}px, 0, 0)`;
+    } else {
+      void content.offsetWidth;
+      content.style.transition = prevTransition;
+    }
     persistAndNotify();
     loader.prefetchAdjacent(chapterIndex);
 
     // Re-measure after fonts/images finish loading while preserving anchor.
     const startNavSeq = navSeq;
-    void waitForMediaAndFonts().then(() => {
-      if (destroyed || seq !== loadSeq || navSeq !== startNavSeq) return;
+    void waitForMediaAndFonts().then((waited) => {
+      if (!waited || destroyed || seq !== loadSeq || navSeq !== startNavSeq) return;
       const before = buildLocationState();
       const anchor = target?.anchor;
       measureAndApplyLayout(
@@ -937,9 +967,9 @@ export async function mountReader(
       updateChrome();
       persistAndNotify();
     } else if (result.type === 'next-chapter') {
-      await loadAndRenderChapter(result.chapterIndex, { page: 0 });
+      await loadAndRenderChapter(result.chapterIndex, { page: 0, slideDelta: 1 });
     } else if (result.type === 'prev-chapter') {
-      await loadAndRenderChapter(result.chapterIndex, { lastSpread: true });
+      await loadAndRenderChapter(result.chapterIndex, { lastSpread: true, slideDelta: -1 });
     }
   }
 

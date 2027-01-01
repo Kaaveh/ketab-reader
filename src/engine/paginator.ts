@@ -76,6 +76,17 @@ export function computeTranslateX(
   return dir === 'rtl' ? pageInChapter * stride : -pageInChapter * stride;
 }
 
+export function computeChapterSlideStartX(
+  finalTx: number,
+  stride: number,
+  columnsPerSpread: 1 | 2,
+  dir: Direction,
+  delta: 1 | -1,
+): number {
+  const dirSign = dir === 'rtl' ? 1 : -1;
+  return finalTx - dirSign * delta * columnsPerSpread * stride;
+}
+
 export type PageStepResult =
   | { type: 'same-chapter'; page: number }
   | { type: 'next-chapter'; chapterIndex: number }
