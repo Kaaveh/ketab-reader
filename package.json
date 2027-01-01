@@ -1,6 +1,6 @@
 {
   "name": "ketab-reader",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Standalone, zero-dependency, paginated book reader for Persian/RTL and English/LTR books.",
   "license": "MIT",
@@ -21,6 +21,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "prepare": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -15,7 +15,7 @@ Standalone, zero-dependency, paginated book reader library (TypeScript + CSS, ES
 ## Install
 
 ```bash
-npm install github:Kaaveh/ketab-reader#v0.1.0
+npm install github:Kaaveh/ketab-reader#v0.1.1
 ```
 
 ## Usage
