@@ -1,6 +1,7 @@
 import './styles/reader.css';
 import { ChapterLoader, loadManifest } from './engine/loader';
 import {
+  MOBILE_BREAKPOINT,
   captureVisibleAnchorOffset,
   clampPageStart,
   computeColumnLayout,
@@ -34,44 +35,21 @@ import type {
   ReaderOptions,
   ReaderSettings,
   SpreadMode,
-  TextAlignMode,
-  ThemeId,
 } from './types';
-
-const VALID_THEMES: readonly ThemeId[] = ['white', 'cream', 'gray', 'black'];
-const VALID_ALIGNS: readonly TextAlignMode[] = ['start', 'justify'];
-const VALID_SPREADS: readonly SpreadMode[] = ['single', 'double'];
+import {
+  createFootnotePopover,
+  findFootnoteLink,
+  findFootnoteTarget,
+} from './ui/footnote-popover';
+import { createIcon } from './ui/icons';
+import {
+  createSettingsPopover,
+  normalizeSettings,
+  resolveFonts,
+} from './ui/settings-popover';
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
-}
-
-function normalizeSettings(
-  saved: Partial<ReaderSettings>,
-  defaultTheme: ThemeId | undefined,
-  defaultFontId: string,
-): ReaderSettings {
-  const theme: ThemeId =
-    saved.theme && VALID_THEMES.includes(saved.theme)
-      ? saved.theme
-      : defaultTheme && VALID_THEMES.includes(defaultTheme)
-        ? defaultTheme
-        : 'white';
-  const fontSize =
-    typeof saved.fontSize === 'number' && Number.isFinite(saved.fontSize)
-      ? clamp(saved.fontSize, 13, 30)
-      : 18;
-  const lineHeight =
-    typeof saved.lineHeight === 'number' && Number.isFinite(saved.lineHeight)
-      ? clamp(saved.lineHeight, 1.3, 2.4)
-      : 1.9;
-  const align: TextAlignMode =
-    saved.align && VALID_ALIGNS.includes(saved.align) ? saved.align : 'justify';
-  const spread: SpreadMode =
-    saved.spread && VALID_SPREADS.includes(saved.spread) ? saved.spread : 'double';
-  const fontId =
-    typeof saved.fontId === 'string' && saved.fontId ? saved.fontId : defaultFontId;
-  return { theme, fontSize, lineHeight, align, spread, fontId };
 }
 
 function escapeId(id: string): string {
@@ -86,6 +64,15 @@ function hasTextSelection(): boolean {
   return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
 }
 
+function isInteractiveClickTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== 'function') return false;
+  return Boolean(
+    (target as Element).closest(
+      'a, button, input, select, textarea, summary, [role="button"], [role="doc-noteref"]',
+    ),
+  );
+}
+
 export async function mountReader(
   container: HTMLElement,
   options: ReaderOptions,
@@ -98,7 +85,8 @@ export async function mountReader(
     sanitizeHtml: options.sanitizeHtml,
   });
 
-  const defaultFontId = manifest.fonts?.[0]?.id ?? 'default';
+  const fonts = resolveFonts(manifest);
+  const defaultFontId = fonts[0]?.id ?? 'default';
   let settings = normalizeSettings(
     loadSettings(storage, prefix),
     options.defaultTheme,
@@ -112,29 +100,12 @@ export async function mountReader(
   root.lang = manifest.lang;
   root.tabIndex = 0;
 
-  // Header
+  // Header (start / center title / end controls)
   const header = document.createElement('header');
   header.className = 'kr-header';
+
   const headerStart = document.createElement('div');
   headerStart.className = 'kr-header-start';
-
-  if (options.onBack || options.backUrl) {
-    if (options.onBack) {
-      const backBtn = document.createElement('button');
-      backBtn.type = 'button';
-      backBtn.className = 'kr-back';
-      backBtn.textContent = strings.back;
-      backBtn.addEventListener('click', () => options.onBack?.());
-      headerStart.append(backBtn);
-    } else if (options.backUrl) {
-      const backLink = document.createElement('a');
-      backLink.className = 'kr-back';
-      backLink.href = options.backUrl;
-      backLink.textContent = strings.back;
-      headerStart.append(backLink);
-    }
-  }
-
   if (options.brand) {
     const brandLink = document.createElement('a');
     brandLink.className = 'kr-brand';
@@ -153,10 +124,59 @@ export async function mountReader(
   const titleEl = document.createElement('h1');
   titleEl.className = 'kr-title';
   titleEl.textContent = manifest.title;
-  headerStart.append(titleEl);
-  header.append(headerStart);
 
-  // Stage & viewport
+  const headerEnd = document.createElement('div');
+  headerEnd.className = 'kr-header-end';
+
+  // shortcut: wired to unified drawer in spec 003
+  const tocBtn = document.createElement('button');
+  tocBtn.type = 'button';
+  tocBtn.className = 'kr-header-btn kr-toc-btn';
+  tocBtn.setAttribute('aria-label', strings.toc);
+  tocBtn.setAttribute('aria-expanded', 'false');
+  tocBtn.disabled = true;
+  const tocLabel = document.createElement('span');
+  tocLabel.className = 'kr-btn-label';
+  tocLabel.textContent = strings.toc;
+  tocBtn.append(createIcon('contents'), tocLabel);
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.type = 'button';
+  settingsBtn.className = 'kr-header-btn kr-settings-btn';
+  settingsBtn.setAttribute('aria-label', strings.settings);
+  const settingsLabel = document.createElement('span');
+  settingsLabel.className = 'kr-btn-label';
+  settingsLabel.textContent = strings.settings;
+  settingsBtn.append(createIcon('settings'), settingsLabel);
+
+  headerEnd.append(tocBtn, settingsBtn);
+
+  if (options.onBack || options.backUrl) {
+    const backIcon = createIcon(manifest.dir === 'rtl' ? 'backRight' : 'backLeft');
+    const backLabel = document.createElement('span');
+    backLabel.className = 'kr-btn-label';
+    backLabel.textContent = strings.back;
+    if (options.onBack) {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'kr-header-btn kr-back';
+      backBtn.setAttribute('aria-label', strings.back);
+      backBtn.append(backIcon, backLabel);
+      backBtn.addEventListener('click', () => options.onBack?.());
+      headerEnd.append(backBtn);
+    } else if (options.backUrl) {
+      const backLink = document.createElement('a');
+      backLink.className = 'kr-header-btn kr-back';
+      backLink.href = options.backUrl;
+      backLink.setAttribute('aria-label', strings.back);
+      backLink.append(backIcon, backLabel);
+      headerEnd.append(backLink);
+    }
+  }
+
+  header.append(headerStart, titleEl, headerEnd);
+
+  // Stage, paper surface & viewport
   const stage = document.createElement('main');
   stage.className = 'kr-stage';
 
@@ -164,13 +184,16 @@ export async function mountReader(
   prevBtn.type = 'button';
   prevBtn.className = 'kr-nav-btn kr-nav-prev';
   prevBtn.setAttribute('aria-label', strings.prevPage);
-  prevBtn.textContent = manifest.dir === 'rtl' ? '›' : '‹';
+  prevBtn.append(createIcon(manifest.dir === 'rtl' ? 'chevronRight' : 'chevronLeft'));
 
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
   nextBtn.className = 'kr-nav-btn kr-nav-next';
   nextBtn.setAttribute('aria-label', strings.nextPage);
-  nextBtn.textContent = manifest.dir === 'rtl' ? '‹' : '›';
+  nextBtn.append(createIcon(manifest.dir === 'rtl' ? 'chevronLeft' : 'chevronRight'));
+
+  const paper = document.createElement('div');
+  paper.className = 'kr-paper';
 
   const viewport = document.createElement('div');
   viewport.className = 'kr-viewport';
@@ -179,15 +202,16 @@ export async function mountReader(
   content.className = 'kr-content';
   content.setAttribute('aria-live', 'off');
   viewport.append(content);
+  paper.append(viewport);
 
   const statusEl = document.createElement('div');
   statusEl.className = 'kr-status';
   statusEl.hidden = true;
   statusEl.setAttribute('role', 'alert');
 
-  stage.append(prevBtn, viewport, nextBtn, statusEl);
+  stage.append(prevBtn, paper, nextBtn, statusEl);
 
-  // Footer & seekbar
+  // Footer & seekbar with mobile page arrows
   const footer = document.createElement('footer');
   footer.className = 'kr-footer';
 
@@ -210,12 +234,54 @@ export async function mountReader(
 
   seekWrap.append(seekTooltip, seekbar);
 
+  const footerNav = document.createElement('div');
+  footerNav.className = 'kr-footer-nav';
+
+  const footerPrevBtn = document.createElement('button');
+  footerPrevBtn.type = 'button';
+  footerPrevBtn.className = 'kr-footer-btn kr-footer-prev';
+  footerPrevBtn.setAttribute('aria-label', strings.prevPage);
+  footerPrevBtn.append(createIcon(manifest.dir === 'rtl' ? 'chevronRight' : 'chevronLeft'));
+
   const counter = document.createElement('div');
   counter.className = 'kr-counter';
   counter.setAttribute('aria-live', 'polite');
 
-  footer.append(seekWrap, counter);
+  const footerNextBtn = document.createElement('button');
+  footerNextBtn.type = 'button';
+  footerNextBtn.className = 'kr-footer-btn kr-footer-next';
+  footerNextBtn.setAttribute('aria-label', strings.nextPage);
+  footerNextBtn.append(createIcon(manifest.dir === 'rtl' ? 'chevronLeft' : 'chevronRight'));
+
+  footerNav.append(footerPrevBtn, counter, footerNextBtn);
+  footer.append(seekWrap, footerNav);
+
   root.append(header, stage, footer);
+
+  // Popovers (mounted inside root so theme custom properties apply)
+  const settingsPopover = createSettingsPopover({
+    root,
+    triggerBtn: settingsBtn,
+    lang: manifest.lang,
+    strings,
+    fonts,
+    defaultFontId,
+    getSettings: () => ({ ...settings }),
+    onUpdate: (patch) => updateSettings(patch),
+  });
+
+  const footnotePopover = createFootnotePopover({
+    root,
+    strings,
+    sanitizeHtml: options.sanitizeHtml,
+  });
+
+  root.append(
+    settingsPopover.backdrop,
+    settingsPopover.el,
+    footnotePopover.backdrop,
+    footnotePopover.el,
+  );
   container.replaceChildren(root);
 
   // Reader state
@@ -232,12 +298,17 @@ export async function mountReader(
   let locationTimer: ReturnType<typeof setTimeout> | null = null;
   let resizeFrame: number | null = null;
   let isSeeking = false;
+  let chromeHidden = false;
   let lastViewportWidth = viewport.clientWidth;
 
+  function getReaderWidth(): number {
+    return (
+      root.clientWidth || (typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 1024)
+    );
+  }
+
   function getEffectiveSpread(): SpreadMode {
-    const width =
-      root.clientWidth || (typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 1024);
-    return resolveEffectiveSpread(settings.spread, width);
+    return resolveEffectiveSpread(settings.spread, getReaderWidth());
   }
 
   function getColumnGapPx(): number {
@@ -248,13 +319,20 @@ export async function mountReader(
     return getEffectiveSpread() === 'double' ? 4 * remPx : 2 * remPx;
   }
 
+  function setChromeHidden(hidden: boolean): void {
+    chromeHidden = hidden;
+    root.dataset.chromeHidden = String(hidden);
+    header.setAttribute('aria-hidden', String(hidden));
+    footer.setAttribute('aria-hidden', String(hidden));
+  }
+
   function applySettingsToDom(): void {
     root.dataset.theme = settings.theme;
     root.dataset.spread = getEffectiveSpread();
     root.style.setProperty('--kr-font-size', `${settings.fontSize}px`);
     root.style.setProperty('--kr-line-height', String(settings.lineHeight));
     root.style.setProperty('--kr-text-align', settings.align);
-    const chosenFont = manifest.fonts?.find((f) => f.id === settings.fontId);
+    const chosenFont = fonts.find((f) => f.id === settings.fontId);
     if (chosenFont) {
       root.style.setProperty('--kr-font-family', chosenFont.family);
     } else {
@@ -288,13 +366,18 @@ export async function mountReader(
     };
   }
 
+  function syncSeekFill(percent: number): void {
+    seekbar.style.setProperty('--kr-progress-pct', `${clamp(percent, 0, 100)}%`);
+  }
+
   function updateChrome(): void {
     const loc = buildLocationState();
     const chapter = manifest.chapters[chapterIndex];
-    titleEl.textContent = chapter?.title ? `${manifest.title} — ${chapter.title}` : manifest.title;
+    titleEl.textContent = chapter?.title ? `${manifest.title} | ${chapter.title}` : manifest.title;
 
     if (!isSeeking) {
       seekbar.value = String(loc.percent);
+      syncSeekFill(loc.percent);
     }
 
     const formattedPage = formatNumber(loc.globalPage, manifest.lang);
@@ -308,6 +391,8 @@ export async function mountReader(
       pageInChapter >= getMaxStartPage(pagesInChapter, cols);
     prevBtn.disabled = atStart;
     nextBtn.disabled = atEnd;
+    footerPrevBtn.disabled = atStart;
+    footerNextBtn.disabled = atEnd;
   }
 
   function applyTransform(): void {
@@ -324,6 +409,9 @@ export async function mountReader(
   }): void {
     const spread = getEffectiveSpread();
     root.dataset.spread = spread;
+    if (chromeHidden && getReaderWidth() >= MOBILE_BREAKPOINT) {
+      setChromeHidden(false);
+    }
     const cols = getColumnsPerSpread(spread);
     const gap = getColumnGapPx();
     const viewportWidth = viewport.clientWidth || lastViewportWidth || 800;
@@ -420,6 +508,19 @@ export async function mountReader(
     }
   }
 
+  function updateSettings(patch: Partial<ReaderSettings>): void {
+    if (destroyed) return;
+    settings = normalizeSettings(
+      { ...settings, ...patch },
+      options.defaultTheme,
+      defaultFontId,
+    );
+    saveSettings(storage, prefix, settings);
+    applySettingsToDom();
+    settingsPopover.sync(settings);
+    handleReflow();
+  }
+
   function showLoadError(onRetry: () => void): void {
     statusEl.replaceChildren();
     const msg = document.createElement('p');
@@ -479,6 +580,7 @@ export async function mountReader(
     const chapter = manifest.chapters[clampedIndex];
     const seq = ++loadSeq;
     statusEl.hidden = true;
+    footnotePopover.close(false);
 
     let html: string;
     try {
@@ -608,12 +710,33 @@ export async function mountReader(
   }
 
   // Event listeners
+  const onSettingsToggle = () => {
+    footnotePopover.close(false);
+    settingsPopover.toggle();
+  };
+  settingsBtn.addEventListener('click', onSettingsToggle);
+
   const onPrevClick = () => void step(-1);
   const onNextClick = () => void step(1);
   prevBtn.addEventListener('click', onPrevClick);
   nextBtn.addEventListener('click', onNextClick);
+  footerPrevBtn.addEventListener('click', onPrevClick);
+  footerNextBtn.addEventListener('click', onNextClick);
+
+  const onContentClick = (event: MouseEvent) => {
+    const link = findFootnoteLink(event.target, content);
+    if (!link) return;
+    const targetEl = findFootnoteTarget(content, link);
+    if (!targetEl) return;
+    event.preventDefault();
+    event.stopPropagation();
+    settingsPopover.close(false);
+    footnotePopover.open(link, targetEl);
+  };
+  content.addEventListener('click', onContentClick);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (settingsPopover.isOpen() || footnotePopover.isOpen()) return;
     const action = resolveNavigationKey(event, manifest.dir);
     if (!action) return;
     event.preventDefault();
@@ -629,6 +752,7 @@ export async function mountReader(
   let touchStartX = 0;
   let touchStartY = 0;
   let touchActive = false;
+  let lastSwipeAt = 0;
 
   const onTouchStart = (event: TouchEvent) => {
     if (event.touches.length !== 1) return;
@@ -641,6 +765,9 @@ export async function mountReader(
     touchActive = false;
     const dx = event.changedTouches[0].clientX - touchStartX;
     const dy = event.changedTouches[0].clientY - touchStartY;
+    if (Math.hypot(dx, dy) > 10) {
+      lastSwipeAt = Date.now();
+    }
     const action = detectSwipeAction(dx, dy, manifest.dir, hasTextSelection());
     if (action === 'next') void step(1);
     else if (action === 'prev') void step(-1);
@@ -648,9 +775,29 @@ export async function mountReader(
   stage.addEventListener('touchstart', onTouchStart, { passive: true });
   stage.addEventListener('touchend', onTouchEnd, { passive: true });
 
+  const onStageClick = (event: MouseEvent) => {
+    if (Date.now() - lastSwipeAt < 350) return;
+    if (getReaderWidth() >= MOBILE_BREAKPOINT) return;
+    if (settingsPopover.isOpen() || footnotePopover.isOpen()) return;
+    if (hasTextSelection() || isInteractiveClickTarget(event.target)) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const frac = (event.clientX - rect.left) / rect.width;
+    if (frac <= 0.15) {
+      void step(manifest.dir === 'rtl' ? 1 : -1);
+    } else if (frac >= 0.85) {
+      void step(manifest.dir === 'rtl' ? -1 : 1);
+    } else if (frac >= 0.25 && frac <= 0.75) {
+      setChromeHidden(!chromeHidden);
+    }
+  };
+  stage.addEventListener('click', onStageClick);
+
   const onSeekInput = () => {
     isSeeking = true;
-    updateSeekTooltip(Number(seekbar.value));
+    const val = Number(seekbar.value);
+    syncSeekFill(val);
+    updateSeekTooltip(val);
   };
   const onSeekChange = () => {
     const val = Number(seekbar.value);
@@ -718,21 +865,13 @@ export async function mountReader(
     prevPage: () => step(-1),
     getLocation: buildLocationState,
     getSettings: () => ({ ...settings }),
-    updateSettings(patch: Partial<ReaderSettings>) {
-      if (destroyed) return;
-      settings = normalizeSettings(
-        { ...settings, ...patch },
-        options.defaultTheme,
-        defaultFontId,
-      );
-      saveSettings(storage, prefix, settings);
-      applySettingsToDom();
-      handleReflow();
-    },
+    updateSettings,
     destroy() {
       if (destroyed) return;
       destroyed = true;
       loader.cancelPendingPrefetch();
+      settingsPopover.destroy();
+      footnotePopover.destroy();
       if (locationTimer !== null) clearTimeout(locationTimer);
       if (resizeFrame !== null && typeof globalThis.cancelAnimationFrame === 'function') {
         globalThis.cancelAnimationFrame(resizeFrame);
@@ -740,10 +879,15 @@ export async function mountReader(
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       document.removeEventListener('keydown', onKeyDown);
+      settingsBtn.removeEventListener('click', onSettingsToggle);
       prevBtn.removeEventListener('click', onPrevClick);
       nextBtn.removeEventListener('click', onNextClick);
+      footerPrevBtn.removeEventListener('click', onPrevClick);
+      footerNextBtn.removeEventListener('click', onNextClick);
+      content.removeEventListener('click', onContentClick);
       stage.removeEventListener('touchstart', onTouchStart);
       stage.removeEventListener('touchend', onTouchEnd);
+      stage.removeEventListener('click', onStageClick);
       seekbar.removeEventListener('input', onSeekInput);
       seekbar.removeEventListener('change', onSeekChange);
       seekbar.removeEventListener('blur', onSeekBlur);

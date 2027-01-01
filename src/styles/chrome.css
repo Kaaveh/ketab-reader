@@ -251,6 +251,7 @@
 /* Backdrops & Popovers */
 
 .kr-backdrop {
+  display: none;
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.35);
@@ -545,6 +546,10 @@
 /* Bottom sheet presentation (< 640px) */
 
 @media (max-width: 639px) {
+  .kr-backdrop:not([hidden]) {
+    display: block;
+  }
+
   .kr-settings-popover {
     position: fixed;
     inset-block-start: auto;
