@@ -5,11 +5,11 @@
   --kr-outer-bg: #ececec;
   --kr-page-bg: #ffffff;
   --kr-text: #2f180e;
-  --kr-muted: #9d9d9d;
+  --kr-muted: #6a6a6a;
   --kr-border: rgba(0, 0, 0, 0.08);
   --kr-track: #dadada;
   --kr-progress: #e51c20;
-  --kr-popover-bg: rgba(53, 38, 36, 0.94);
+  --kr-popover-bg: rgba(44, 32, 30, 0.97);
   --kr-popover-fg: #ffffff;
   --kr-surface-bg: #f7f7f7;
   --kr-dialog-bg: #ffffff;
@@ -59,11 +59,11 @@
   --kr-outer-bg: #f2e5cb;
   --kr-page-bg: #f6efde;
   --kr-text: #2f180e;
-  --kr-muted: #8c7e7c;
+  --kr-muted: #6e615e;
   --kr-border: rgba(0, 0, 0, 0.14);
   --kr-track: #cdc6c6;
   --kr-progress: #e51c20;
-  --kr-popover-bg: rgba(53, 38, 36, 0.94);
+  --kr-popover-bg: rgba(44, 32, 30, 0.97);
   --kr-popover-fg: #f6efde;
   --kr-surface-bg: #f6efde;
   --kr-dialog-bg: #f6efde;
@@ -76,11 +76,11 @@
   --kr-outer-bg: #505050;
   --kr-page-bg: #484848;
   --kr-text: #ccccce;
-  --kr-muted: #939391;
+  --kr-muted: #c2c2c0;
   --kr-border: #696969;
   --kr-track: #606060;
   --kr-progress: #9f9f9f;
-  --kr-popover-bg: rgba(51, 51, 51, 0.95);
+  --kr-popover-bg: rgba(38, 38, 40, 0.97);
   --kr-popover-fg: #ececec;
   --kr-surface-bg: #505050;
   --kr-dialog-bg: #2f3033;
@@ -98,12 +98,12 @@
   --kr-outer-bg: #000000;
   --kr-page-bg: #121212;
   --kr-text: #a5a5a5;
-  /* Lifted from #404040 to #6e6e6e for readable contrast on #121212 */
-  --kr-muted: #6e6e6e;
+  /* Lifted to #808080 for WCAG AA (>= 4.5:1) contrast on #121212 */
+  --kr-muted: #808080;
   --kr-border: #404040;
   --kr-track: #404040;
   --kr-progress: #6e6e6e;
-  --kr-popover-bg: rgba(51, 51, 51, 0.95);
+  --kr-popover-bg: rgba(38, 38, 40, 0.97);
   --kr-popover-fg: #d6d6d6;
   --kr-surface-bg: #121212;
   --kr-dialog-bg: #121212;

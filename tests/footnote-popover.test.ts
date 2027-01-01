@@ -59,6 +59,20 @@ describe('footnote helpers', () => {
     const sanitized = extractFootnoteHtml(fn1, (html) => html.replace('اول', 'اصلاح‌شده'));
     expect(sanitized).toContain('اصلاح‌شده');
   });
+
+  it('resolves empty inline anchor targets (<a id="n2-2"></a>) to their containing paragraph', () => {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <p>متن <a href="#n2-2"><sup>۲</sup></a></p>
+      <p><a id="n2-2"></a>۲. متن پاورقی لین‌چی لو. <a href="#m2-2">↩︎</a></p>
+    `;
+    const link = host.querySelector('a[href="#n2-2"]') as HTMLAnchorElement;
+    const target = findFootnoteTarget(host, link);
+    expect(target?.tagName).toBe('P');
+    const html = extractFootnoteHtml(target!);
+    expect(html).toContain('متن پاورقی لین‌چی لو.');
+    expect(html).not.toContain('↩');
+  });
 });
 
 describe('footnote popover integration', () => {
