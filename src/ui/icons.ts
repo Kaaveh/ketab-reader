@@ -11,7 +11,8 @@ export type IconName =
   | 'bookmark'
   | 'search'
   | 'note'
-  | 'trash';
+  | 'trash'
+  | 'eraser';
 
 const ICON_PATHS: Record<IconName, string> = {
   contents: 'M4 6h16M4 12h16M4 18h10',
@@ -25,6 +26,7 @@ const ICON_PATHS: Record<IconName, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.2-4.2',
   note: 'M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 15v5M14 15h5',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3',
+  eraser: 'M20 20H7L3 16a1 1 0 0 1 0-1.4l9.6-9.6a1 1 0 0 1 1.4 0l6 6a1 1 0 0 1 0 1.4L13 19.4',
 };
 
 export function createIcon(name: IconName): SVGSVGElement {
