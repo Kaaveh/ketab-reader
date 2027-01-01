@@ -153,3 +153,27 @@ export interface Bookmark {
   excerpt: string; // first ~80 chars of visible page text
   createdAt: number; // epoch ms
 }
+
+export type HighlightColorId = 'yellow' | 'green' | 'blue' | 'pink' | 'olive';
+
+export interface HighlightNote {
+  id: string;
+  chapterId: string;
+  chapterTitle: string;
+  /** Exact selected plain text. */
+  quote: string;
+  /** Up to 32 chars immediately before the quote for disambiguation. */
+  prefix: string;
+  /** Up to 32 chars immediately after the quote for disambiguation. */
+  suffix: string;
+  /** Start character offset within the chapter's normalized plain text (fast path). */
+  startOffset: number;
+  endOffset: number;
+  color: HighlightColorId;
+  /** Optional note body; empty string means highlight-only. */
+  note: string;
+  /** Estimated global page at creation (updated when chapter renders). */
+  pageLabel: number;
+  createdAt: number;
+  updatedAt: number;
+}
