@@ -114,9 +114,9 @@ Behavior:
 
 ## Acceptance criteria
 
-- [ ] All 4 themes (`white`, `cream`, `gray`, `black`) switch instantaneously and persist across reloads.
-- [ ] `defaultTheme` is honored on first visit only and never overrides a user's saved theme.
-- [ ] Font size, line spacing, alignment, spread toggle, font family, and Reset all work with anchor preservation.
-- [ ] Footnote popover opens on both `a.footnote-ref` and custom `a[href^="#n"] > sup` links, closes on `Escape` / outside tap, and restores focus.
-- [ ] Mobile viewport (`390×844` and `320×568`) uses `100dvh`, shows compact `>= 44×44px` controls, forces single column, renders bottom page arrows, and displays footnote popovers as a readable bottom sheet with no horizontal overflow.
-- [ ] `npx tsc --noEmit && npm test && npm run build` pass cleanly.
+- [x] All 4 themes (`white`, `cream`, `gray`, `black`) switch instantaneously and persist across reloads.
+- [x] `defaultTheme` is honored on first visit only and never overrides a user's saved theme.
+- [x] Font size, line spacing, alignment, spread toggle, font family, and Reset all work with anchor preservation.
+- [x] Footnote popover opens on both `a.footnote-ref` and custom `a[href^="#n"] > sup` links, closes on `Escape` / outside tap, and restores focus.
+- [x] Mobile viewport (`390×844` and `320×568`) uses `100dvh`, shows compact `>= 44×44px` controls, forces single column, renders bottom page arrows, and displays footnote popovers as a readable bottom sheet with no horizontal overflow.
+- [x] `npx tsc --noEmit && npm test && npm run build` pass cleanly.

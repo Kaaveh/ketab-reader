@@ -9,7 +9,7 @@ One spec = one implementation session. Update the **Status** column when startin
 | #   | Spec | Depends on | Status |
 |-----|------|------------|--------|
 | 001 | [Core paginated engine & public API](./001-core-paginated-engine.md) | — | ✅ Done |
-| 002 | [Chrome, themes, typography, footnotes & mobile UX](./002-chrome-themes-typography-mobile.md) | 001 | ⬜ Not started |
+| 002 | [Chrome, themes, typography, footnotes & mobile UX](./002-chrome-themes-typography-mobile.md) | 001 | ✅ Done |
 | 003 | [Unified drawer: TOC, bookmarks & full-text search](./003-toc-bookmarks-search.md) | 002 | ⬜ Not started |
 | 004 | [Highlights, notes, export/import & v0.1.0 release](./004-highlights-and-notes.md) | 003 | ⬜ Not started |
 
