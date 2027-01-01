@@ -1,0 +1,18 @@
+export { mountReader } from './reader';
+export { KetabReaderElement, registerCustomElement } from './element';
+export { enStrings, faStrings, formatDate, formatNumber, resolveStrings } from './locales';
+export type {
+  BookManifest,
+  ChapterRef,
+  Direction,
+  FontOption,
+  LocaleStrings,
+  LocationState,
+  ReaderInstance,
+  ReaderOptions,
+  ReaderSettings,
+  SpreadMode,
+  TextAlignMode,
+  ThemeId,
+  TocNode,
+} from './types';
