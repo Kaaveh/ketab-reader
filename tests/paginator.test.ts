@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   captureVisibleAnchorOffset,
   clampPageStart,
+  computeChapterSlideStartX,
   computeColumnLayout,
   computeGlobalProgress,
   computePageCount,
@@ -54,6 +55,20 @@ describe('paginator math', () => {
     expect(computeTranslateX(0, 464, 'rtl')).toBe(0);
     expect(computeTranslateX(2, 464, 'ltr')).toBe(-928);
     expect(computeTranslateX(2, 464, 'rtl')).toBe(928);
+  });
+
+  it('computes chapter slide start offset matching pagination direction', () => {
+    // RTL next slides right (startTx < finalTx), RTL prev slides left (startTx > finalTx)
+    expect(computeChapterSlideStartX(0, 400, 1, 'rtl', 1)).toBe(-400);
+    expect(computeChapterSlideStartX(0, 464, 2, 'rtl', 1)).toBe(-928);
+    expect(computeChapterSlideStartX(928, 464, 2, 'rtl', -1)).toBe(1856);
+    expect(computeChapterSlideStartX(400, 400, 1, 'rtl', -1)).toBe(800);
+
+    // LTR next slides left (startTx > finalTx), LTR prev slides right (startTx < finalTx)
+    expect(computeChapterSlideStartX(0, 400, 1, 'ltr', 1)).toBe(400);
+    expect(computeChapterSlideStartX(0, 464, 2, 'ltr', 1)).toBe(928);
+    expect(computeChapterSlideStartX(-928, 464, 2, 'ltr', -1)).toBe(-1856);
+    expect(computeChapterSlideStartX(-400, 400, 1, 'ltr', -1)).toBe(-800);
   });
 
   it('steps cleanly across chapter boundaries without skipping or duplicating', () => {

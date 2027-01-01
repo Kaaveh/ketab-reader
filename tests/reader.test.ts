@@ -394,4 +394,114 @@ describe('mountReader integration', () => {
     expect(document.activeElement).toBe(container.querySelector('.kr-root'));
     reader.destroy();
   });
+
+  it('slides RTL chapter turns in the same direction and snaps direct chapter jumps', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const reader = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'slide-test',
+    });
+
+    const content = container.querySelector('.kr-content') as HTMLElement;
+    const flushes: Array<{ transform: string; transition: string }> = [];
+    Object.defineProperty(content, 'offsetWidth', {
+      configurable: true,
+      get() {
+        flushes.push({
+          transform: content.style.transform,
+          transition: content.style.transition,
+        });
+        return 0;
+      },
+    });
+
+    const parseTx = (t: string) => Number.parseFloat(t.match(/translate3d\(([-\d.]+)px/)?.[1] ?? '0');
+
+    // RTL next chapter: flushed off-screen to the left (< final 0) with transition disabled, then slides right to 0.
+    await reader.nextPage();
+    expect(flushes).toHaveLength(1);
+    expect(flushes[0].transition).toBe('none');
+    expect(parseTx(flushes[0].transform)).toBeLessThan(0);
+    expect(content.style.transition).toBe('');
+    expect(parseTx(content.style.transform)).toBe(0);
+
+    // RTL prev chapter: flushed further right (> finalTx) with transition disabled, then slides left to finalTx.
+    flushes.length = 0;
+    await reader.prevPage();
+    expect(flushes).toHaveLength(1);
+    expect(flushes[0].transition).toBe('none');
+    const prevFinalTx = parseTx(content.style.transform);
+    expect(parseTx(flushes[0].transform)).toBeGreaterThan(prevFinalTx);
+    expect(content.style.transition).toBe('');
+
+    // Direct jump via goToChapter: snaps at 0 with transition disabled, no slide offset.
+    flushes.length = 0;
+    await reader.goToChapter('ch-2');
+    expect(flushes).toHaveLength(1);
+    expect(flushes[0].transition).toBe('none');
+    expect(parseTx(flushes[0].transform)).toBe(0);
+    expect(content.style.transition).toBe('');
+    expect(parseTx(content.style.transform)).toBe(0);
+
+    reader.destroy();
+  });
+
+  it('skips post-load re-measure when fonts are loaded and no images are pending, but re-measures after pending image load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === 'https://example.test/fa/ch1.html') {
+          return new Response('<p>بدون تصویر</p>', { status: 200 });
+        }
+        return new Response('<p><img src="https://example.test/fig.png" alt="fig" /></p>', {
+          status: 200,
+        });
+      }),
+    );
+
+    const origFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { status: 'loaded', ready: Promise.resolve() },
+    });
+
+    try {
+      const container = document.createElement('div');
+      document.body.append(container);
+      const reader = await mountReader(container, {
+        src: faManifest,
+        storagePrefix: 'media-skip-test',
+      });
+
+      const content = container.querySelector('.kr-content') as HTMLElement;
+      const measureSpy = vi.spyOn(content, 'scrollWidth', 'get').mockReturnValue(400);
+
+      // Wait a few microtasks: loaded fonts + no pending images must not trigger a second measure.
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(measureSpy).not.toHaveBeenCalled();
+
+      // Chapter with an incomplete image still re-measures once the image finishes loading.
+      const completeSpy = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+      try {
+        await reader.nextPage();
+        const img = content.querySelector('img') as HTMLImageElement;
+        expect(img.complete).toBe(false);
+        measureSpy.mockClear();
+        img.dispatchEvent(new Event('load'));
+        await vi.waitFor(() => {
+          expect(measureSpy).toHaveBeenCalled();
+        });
+      } finally {
+        completeSpy.mockRestore();
+      }
+
+      measureSpy.mockRestore();
+      reader.destroy();
+    } finally {
+      if (origFonts) Object.defineProperty(document, 'fonts', origFonts);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
 });
