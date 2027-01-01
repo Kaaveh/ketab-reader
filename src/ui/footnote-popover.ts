@@ -70,7 +70,7 @@ export function findFootnoteTarget(
   if (!target || target === link) return null;
   // Books like linji-lu place an empty <a id="n2-2"></a> inside the footnote paragraph.
   if (!target.textContent?.trim()) {
-    const block = target.closest('p, li, dd, aside, div');
+    const block = target.closest('p, li, dd');
     if (block && contentEl.contains(block) && block !== contentEl && block.textContent?.trim()) {
       return block;
     }

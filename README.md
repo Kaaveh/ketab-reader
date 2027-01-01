@@ -25,7 +25,7 @@ Built on native CSS multi-column pagination — no `<canvas>` text, no bloated f
 
 - **Real-DOM pagination** — smooth 1- or 2-page spreads with native selection, screen readers, and Persian/Arabic shaping.
 - **RTL & LTR first-class** — direction-aware arrows, swipe, seekbar, chevrons, Persian digits, and Jalali dates via `Intl.DateTimeFormat`.
-- **4 WCAG AA themes** — `white`, `cream`, `gray`, and `black`, plus font size, line spacing, alignment, font picker, and spread controls.
+- **4 reading themes** — `white`, `cream`, `gray`, and `black`, plus font size, line spacing, alignment, font picker, and spread controls.
 - **Unified drawer** — collapsible hierarchical TOC, dog-ear bookmarks, Persian-normalized full-text search (Quarto `search.json` or lazy fallback), and Notes manager.
 - **Resilient highlights & notes** — 5 colors, inline popover, erase confirmation modal, prefix/suffix re-anchoring across reflows, and strict JSON export/import.
 - **Inline footnotes & mobile UX** — handles Pandoc/Quarto and custom `#nX-Y` anchors (including empty inline targets), `100dvh`, safe-area insets, edge-tap paging, and chrome toggle.
