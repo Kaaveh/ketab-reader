@@ -1020,6 +1020,427 @@
   }
 }
 
+/* Highlights inside chapter content */
+
+.kr-content mark.kr-highlight {
+  background: var(--kr-hl-yellow);
+  color: inherit;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.kr-content mark.kr-highlight[data-color='green'] {
+  background: var(--kr-hl-green);
+}
+
+.kr-content mark.kr-highlight[data-color='blue'] {
+  background: var(--kr-hl-blue);
+}
+
+.kr-content mark.kr-highlight[data-color='pink'] {
+  background: var(--kr-hl-pink);
+}
+
+.kr-content mark.kr-highlight[data-color='olive'] {
+  background: var(--kr-hl-olive);
+}
+
+/* Highlight / note popover (Taaghche-style) */
+
+.kr-note-dialog {
+  position: fixed;
+  width: min(340px, 92vw);
+  padding: var(--kr-space-3);
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: var(--kr-radius-lg);
+  background: var(--kr-dialog-bg);
+  color: var(--kr-text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kr-space-2);
+  z-index: var(--kr-z-sheet);
+}
+
+.kr-note-dialog[hidden] {
+  display: none;
+}
+
+.kr-note-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kr-space-2);
+}
+
+.kr-note-submit,
+.kr-note-cancel {
+  border: 0;
+  border-radius: var(--kr-radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.35rem 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kr-note-submit {
+  color: var(--kr-accent);
+}
+
+.kr-note-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.kr-note-cancel {
+  color: var(--kr-muted);
+  font-weight: 500;
+}
+
+.kr-note-submit:hover:not(:disabled),
+.kr-note-cancel:hover {
+  background: var(--kr-outer-bg);
+}
+
+.kr-note-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kr-note-swatch {
+  width: 28px;
+  height: 28px;
+  min-width: 24px;
+  flex: 0 1 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.kr-note-swatch[data-color='yellow'] {
+  background: var(--kr-swatch-yellow);
+}
+
+.kr-note-swatch[data-color='green'] {
+  background: var(--kr-swatch-green);
+}
+
+.kr-note-swatch[data-color='blue'] {
+  background: var(--kr-swatch-blue);
+}
+
+.kr-note-swatch[data-color='pink'] {
+  background: var(--kr-swatch-pink);
+}
+
+.kr-note-swatch[data-color='olive'] {
+  background: var(--kr-swatch-olive);
+}
+
+.kr-note-swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--kr-dialog-bg), 0 0 0 4px var(--kr-accent);
+}
+
+.kr-note-eraser {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: 50%;
+  background: var(--kr-surface-bg);
+  color: var(--kr-muted);
+  cursor: pointer;
+}
+
+.kr-note-eraser[hidden] {
+  display: none;
+}
+
+.kr-note-eraser:hover {
+  color: var(--kr-danger);
+  border-color: var(--kr-danger);
+}
+
+.kr-note-eraser .kr-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.kr-note-textarea {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: var(--kr-radius-sm);
+  background: var(--kr-page-bg);
+  color: var(--kr-text);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+/* Erase confirmation modal (sits above note dialog) */
+
+.kr-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 50;
+}
+
+.kr-confirm-backdrop[hidden] {
+  display: none;
+}
+
+.kr-confirm-dialog {
+  position: fixed;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  width: min(320px, 88vw);
+  padding: var(--kr-space-4);
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: var(--kr-radius-lg);
+  background: var(--kr-dialog-bg);
+  color: var(--kr-text);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kr-space-3);
+  z-index: 60;
+}
+
+.kr-root[dir='rtl'] .kr-confirm-dialog {
+  inset-inline-start: auto;
+  inset-inline-end: 50%;
+  transform: translate(50%, -50%);
+}
+
+.kr-confirm-dialog[hidden] {
+  display: none;
+}
+
+.kr-confirm-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.kr-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--kr-space-2);
+}
+
+.kr-confirm-btn {
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: var(--kr-radius-sm);
+  background: var(--kr-surface-bg);
+  color: var(--kr-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.45rem 0.95rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+
+.kr-confirm-delete {
+  border-color: var(--kr-danger);
+  background: var(--kr-danger);
+  color: #ffffff;
+}
+
+.kr-confirm-btn:hover {
+  opacity: 0.92;
+}
+
+/* Notes pane */
+
+.kr-notes-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kr-space-3);
+  min-height: 100%;
+}
+
+.kr-notes-list-wrap {
+  flex: 1 1 auto;
+}
+
+.kr-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kr-space-2);
+}
+
+.kr-note-item {
+  --note-color: var(--kr-swatch-yellow);
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--kr-border);
+  border-radius: var(--kr-radius-md);
+  background: var(--kr-page-bg);
+  overflow: hidden;
+}
+
+.kr-note-item[data-color='green'] {
+  --note-color: var(--kr-swatch-green);
+}
+
+.kr-note-item[data-color='blue'] {
+  --note-color: var(--kr-swatch-blue);
+}
+
+.kr-note-item[data-color='pink'] {
+  --note-color: var(--kr-swatch-pink);
+}
+
+.kr-note-item[data-color='olive'] {
+  --note-color: var(--kr-swatch-olive);
+}
+
+.kr-note-color-bar {
+  width: 5px;
+  flex-shrink: 0;
+  background: var(--note-color);
+}
+
+.kr-note-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--kr-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--kr-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kr-note-row:hover {
+  background: var(--kr-outer-bg);
+}
+
+.kr-note-body {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  font-weight: 500;
+  word-wrap: break-word;
+}
+
+.kr-note-body.is-empty {
+  color: var(--kr-muted);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.kr-note-quote {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--kr-muted);
+}
+
+.kr-note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+  margin-block-start: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--kr-muted);
+}
+
+.kr-note-page {
+  color: var(--kr-accent);
+  white-space: nowrap;
+}
+
+.kr-note-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  margin: var(--kr-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--kr-radius-sm);
+  background: transparent;
+  color: var(--kr-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.kr-note-edit-btn:hover {
+  color: var(--kr-accent);
+  background: var(--kr-outer-bg);
+}
+
+.kr-notes-status {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--kr-accent);
+}
+
+.kr-notes-status[data-error='true'] {
+  color: var(--kr-danger);
+}
+
+.kr-notes-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--kr-space-2);
+  padding-block-start: var(--kr-space-2);
+  border-block-start: 1px solid var(--kr-border);
+}
+
+.kr-notes-tool-btn {
+  flex: 1 1 0;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--kr-dialog-border);
+  border-radius: var(--kr-radius-sm);
+  background: var(--kr-page-bg);
+  color: var(--kr-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.kr-notes-tool-btn:hover {
+  border-color: var(--kr-accent);
+  color: var(--kr-accent);
+}
+
+.kr-notes-file-input {
+  display: none;
+}
+
 /* Focus outlines */
 
 .kr-header-btn:focus-visible,
@@ -1042,7 +1463,16 @@
 .kr-bookmark-delete:focus-visible,
 .kr-search-input:focus-visible,
 .kr-search-clear:focus-visible,
-.kr-search-row:focus-visible {
+.kr-search-row:focus-visible,
+.kr-note-submit:focus-visible,
+.kr-note-cancel:focus-visible,
+.kr-note-swatch:focus-visible,
+.kr-note-eraser:focus-visible,
+.kr-note-textarea:focus-visible,
+.kr-confirm-btn:focus-visible,
+.kr-note-row:focus-visible,
+.kr-note-edit-btn:focus-visible,
+.kr-notes-tool-btn:focus-visible {
   outline: 2px solid var(--kr-accent);
   outline-offset: 2px;
 }
@@ -1129,6 +1559,25 @@
   }
 
   .kr-search-input {
+    min-height: 44px;
+  }
+
+  .kr-note-dialog {
+    inset-block-start: auto;
+    inset-block-end: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    inset-inline: 0;
+    left: auto;
+    top: auto;
+    margin-inline: auto;
+    width: auto;
+    max-width: 88vw;
+  }
+
+  .kr-note-submit,
+  .kr-note-cancel,
+  .kr-notes-tool-btn,
+  .kr-confirm-btn,
+  .kr-note-edit-btn {
     min-height: 44px;
   }
 
