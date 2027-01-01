@@ -20,7 +20,6 @@ export interface DrawerOptions {
 export interface DrawerController {
   id: string;
   el: HTMLDivElement;
-  backdrop: HTMLDivElement;
   isOpen: () => boolean;
   getActiveTab: () => DrawerTab;
   open: (tab?: DrawerTab, trigger?: HTMLElement) => void;
@@ -61,10 +60,6 @@ export function createDrawer(opts: DrawerOptions): DrawerController {
     notes: strings.notes,
     search: strings.search,
   };
-
-  const backdrop = document.createElement('div');
-  backdrop.className = 'kr-backdrop kr-drawer-backdrop';
-  backdrop.hidden = true;
 
   const el = document.createElement('div');
   el.id = id;
@@ -212,7 +207,6 @@ export function createDrawer(opts: DrawerOptions): DrawerController {
     if (!wasOpen) {
       openState = true;
       el.hidden = false;
-      backdrop.hidden = false;
       document.addEventListener('click', onDocClick, true);
       document.addEventListener('keydown', onDocKeyDown, true);
       syncTriggers();
@@ -228,7 +222,6 @@ export function createDrawer(opts: DrawerOptions): DrawerController {
     if (!openState) return;
     openState = false;
     el.hidden = true;
-    backdrop.hidden = true;
     document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onDocKeyDown, true);
     syncTriggers();
@@ -263,7 +256,6 @@ export function createDrawer(opts: DrawerOptions): DrawerController {
   return {
     id,
     el,
-    backdrop,
     isOpen: () => openState,
     getActiveTab: () => activeTab,
     open,

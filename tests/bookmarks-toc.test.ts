@@ -123,7 +123,7 @@ describe('bookmarks helpers & pane', () => {
     };
     pane.render([bm]);
     expect(pane.el.textContent).toContain('صفحه ۲۴');
-    expect(pane.el.textContent).toContain('۱۴۰۳');
+    expect(pane.el.textContent).toContain('۱۴۰۳/۰۱/۰۱');
 
     (pane.el.querySelector('.kr-bookmark-delete') as HTMLButtonElement).click();
     expect(onDelete).toHaveBeenCalledWith('b1');
@@ -216,7 +216,7 @@ describe('drawer tabs & keyboard', () => {
       strings: faStrings,
       triggerButtons: [trigger],
     });
-    root.append(drawer.backdrop, drawer.el);
+    root.append(drawer.el);
 
     drawer.open('toc', trigger);
     expect(drawer.isOpen()).toBe(true);

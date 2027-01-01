@@ -5,7 +5,6 @@ export type IconName =
   | 'settings'
   | 'chevronLeft'
   | 'chevronRight'
-  | 'chevronDown'
   | 'backLeft'
   | 'backRight'
   | 'close'
@@ -19,7 +18,6 @@ const ICON_PATHS: Record<IconName, string> = {
   settings: 'M4 7h10M18 7h2M14 7a2 2 0 1 1 0 .01M4 12h4M12 12h8M8 12a2 2 0 1 1 0 .01M4 17h12M20 17h0M16 17a2 2 0 1 1 0 .01',
   chevronLeft: 'M15 6l-6 6 6 6',
   chevronRight: 'M9 6l6 6-6 6',
-  chevronDown: 'M6 9l6 6 6-6',
   backLeft: 'M19 12H5M11 6l-6 6 6 6',
   backRight: 'M5 12h14M13 6l6 6-6 6',
   close: 'M6 6l12 12M18 6L6 18',

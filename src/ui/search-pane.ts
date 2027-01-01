@@ -15,7 +15,7 @@ export interface SearchPaneOptions {
 export interface SearchPaneController {
   el: HTMLDivElement;
   focusInput: () => void;
-  ensureIndex: () => void;
+  ensureIndex: (forceRetry?: boolean) => void;
   destroy: () => void;
 }
 
@@ -132,8 +132,9 @@ export function createSearchPane(opts: SearchPaneOptions): SearchPaneController 
     }
   }
 
-  function ensureIndex(): void {
+  function ensureIndex(forceRetry = false): void {
     if (engine.isReady() || engine.isLoading()) return;
+    if (loadError && !forceRetry) return;
     loadError = false;
     void engine.ensureLoaded().catch(() => {
       loadError = true;
@@ -142,7 +143,7 @@ export function createSearchPane(opts: SearchPaneOptions): SearchPaneController 
   }
 
   const onInput = () => {
-    ensureIndex();
+    ensureIndex(false);
     clearBtn.hidden = input.value.length === 0;
     if (debounceTimer !== null) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {

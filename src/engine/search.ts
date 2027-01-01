@@ -10,13 +10,12 @@ export interface SearchEntry {
   anchor?: string;
 }
 
-export interface QuartoSearchEntry {
-  objectID?: string;
-  href?: string;
-  title?: string;
-  section?: string;
-  text?: string;
-  crumbs?: string[];
+interface NormalizedSearchEntry {
+  entry: SearchEntry;
+  normTitle: string;
+  normSection: string;
+  normText: string;
+  combined: string;
 }
 
 export interface SnippetPart {
@@ -47,7 +46,10 @@ const CHAR_FOLD_MAP: Record<string, string> = {
 };
 
 const DIACRITIC_RE = /[\u064B-\u065F\u0670]/;
+const DIACRITIC_GLOBAL_RE = /[\u064B-\u065F\u0670]/g;
 const SPACE_LIKE_RE = /[\s\u200C]/;
+const SPACE_LIKE_GLOBAL_RE = /[\s\u200C]+/g;
+const FOLD_GLOBAL_RE = /[\u064A\u0649\u0643\u0629\u0623\u0625\u0622]/g;
 
 export function normalizeWithOffsetMap(text: string): OffsetMappedText {
   let normalized = '';
@@ -87,7 +89,25 @@ export function normalizeWithOffsetMap(text: string): OffsetMappedText {
 }
 
 export function normalizeForSearch(text: string): string {
-  return normalizeWithOffsetMap(text).normalized;
+  return text
+    .replace(DIACRITIC_GLOBAL_RE, '')
+    .replace(FOLD_GLOBAL_RE, (ch) => CHAR_FOLD_MAP[ch] ?? ch)
+    .replace(SPACE_LIKE_GLOBAL_RE, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function toNormalizedEntry(entry: SearchEntry): NormalizedSearchEntry {
+  const normTitle = normalizeForSearch(entry.title);
+  const normSection = normalizeForSearch(entry.section ?? '');
+  const normText = normalizeForSearch(entry.text);
+  return {
+    entry,
+    normTitle,
+    normSection,
+    normText,
+    combined: `${normTitle} ${normSection} ${normText}`,
+  };
 }
 
 function splitQueryTerms(normalizedQuery: string): string[] {
@@ -349,8 +369,8 @@ export function buildSnippetParts(
   return parts;
 }
 
-export function searchEntries(
-  entries: readonly SearchEntry[],
+function runSearchOnNormalized(
+  entries: readonly NormalizedSearchEntry[],
   query: string,
   limit = 50,
 ): SearchResult[] {
@@ -362,30 +382,28 @@ export function searchEntries(
   const ranked: Array<{ result: SearchResult; order: number }> = [];
 
   for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    const normTitle = normalizeForSearch(entry.title);
-    const normSection = normalizeForSearch(entry.section ?? '');
-    const normText = normalizeForSearch(entry.text);
-    const combined = `${normTitle} ${normSection} ${normText}`;
-
-    if (!terms.every((t) => combined.includes(t))) continue;
+    const item = entries[i];
+    if (!terms.every((t) => item.combined.includes(t))) continue;
 
     let score = 0;
-    if (normTitle.includes(normalizedQuery)) score += 100;
-    if (normSection.includes(normalizedQuery)) score += 40;
-    if (normText.includes(normalizedQuery)) score += 15;
+    if (item.normTitle.includes(normalizedQuery)) score += 100;
+    if (item.normSection.includes(normalizedQuery)) score += 40;
+    if (item.normText.includes(normalizedQuery)) score += 15;
 
     for (const term of terms) {
-      if (normTitle.includes(term)) score += 20;
-      if (normSection.includes(term)) score += 10;
-      if (normText.includes(term)) score += 2;
+      if (item.normTitle.includes(term)) score += 20;
+      if (item.normSection.includes(term)) score += 10;
+      if (item.normText.includes(term)) score += 2;
     }
 
     ranked.push({
       result: {
-        entry,
+        entry: item.entry,
         score,
-        snippet: buildSnippetParts(entry.text || entry.section || entry.title, query),
+        snippet: buildSnippetParts(
+          item.entry.text || item.entry.section || item.entry.title,
+          query,
+        ),
       },
       order: i,
     });
@@ -395,20 +413,100 @@ export function searchEntries(
   return ranked.slice(0, limit).map((item) => item.result);
 }
 
-export function findMatchRangeInDom(root: Node, query: string): Range | null {
+export function searchEntries(
+  entries: readonly SearchEntry[],
+  query: string,
+  limit = 50,
+): SearchResult[] {
+  return runSearchOnNormalized(entries.map(toNormalizedEntry), query, limit);
+}
+
+const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE']);
+const BLOCK_TAGS = new Set([
+  'P',
+  'DIV',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'LI',
+  'BLOCKQUOTE',
+  'SECTION',
+  'ARTICLE',
+  'PRE',
+  'TD',
+  'TH',
+  'DD',
+  'DT',
+  'FIGCAPTION',
+]);
+
+function closestBlock(node: Node, root: Node): Element | null {
+  let el: Node | null = node.parentNode;
+  while (el && el !== root) {
+    if (el.nodeType === 1 && BLOCK_TAGS.has((el as Element).tagName.toUpperCase())) {
+      return el as Element;
+    }
+    el = el.parentNode;
+  }
+  return null;
+}
+
+function isInsideSkippedTag(node: Node, root: Node): boolean {
+  let el: Node | null = node.parentNode;
+  while (el && el !== root) {
+    if (el.nodeType === 1 && SKIP_TEXT_TAGS.has((el as Element).tagName.toUpperCase())) {
+      return true;
+    }
+    el = el.parentNode;
+  }
+  return false;
+}
+
+export function findMatchRangeInDom(
+  root: Node,
+  query: string,
+  startEl?: Element | null,
+): Range | null {
   const normalizedQuery = normalizeForSearch(query);
   if (!normalizedQuery) return null;
 
   const doc = root.ownerDocument ?? document;
-  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      return isInsideSkippedTag(node, root)
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT;
+    },
+  });
+
   const nodes: Array<{ node: Text; start: number; end: number }> = [];
   let combined = '';
+  let lastBlock: Element | null = null;
+  let reachedStart = !startEl;
   let current = walker.nextNode() as Text | null;
+
   while (current) {
-    const len = current.data.length;
-    if (len > 0) {
-      nodes.push({ node: current, start: combined.length, end: combined.length + len });
-      combined += current.data;
+    if (!reachedStart && startEl) {
+      const pos = startEl.compareDocumentPosition(current);
+      // Match text inside startEl (CONTAINED_BY) or after startEl (FOLLOWING).
+      if (pos === 0 || (pos & Node.DOCUMENT_POSITION_CONTAINED_BY) !== 0 || (pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+        reachedStart = true;
+      }
+    }
+    if (reachedStart) {
+      const len = current.data.length;
+      if (len > 0) {
+        const block = closestBlock(current, root);
+        if (nodes.length > 0 && block !== lastBlock) {
+          combined += ' ';
+        }
+        lastBlock = block;
+        nodes.push({ node: current, start: combined.length, end: combined.length + len });
+        combined += current.data;
+      }
     }
     current = walker.nextNode() as Text | null;
   }
@@ -461,7 +559,7 @@ export class SearchEngine {
   private readonly baseUrl?: string;
   private readonly loader: ChapterLoader;
   private readonly fetchImpl: typeof fetch;
-  private entries: SearchEntry[] = [];
+  private entries: NormalizedSearchEntry[] = [];
   private indexLoaded = false;
   private loadingPromise: Promise<void> | null = null;
   private destroyed = false;
@@ -501,22 +599,24 @@ export class SearchEngine {
           }
           const raw = await res.json();
           if (this.destroyed) return;
-          this.entries = adaptSearchIndex(raw, this.manifest.chapters);
+          this.entries = adaptSearchIndex(raw, this.manifest.chapters).map(toNormalizedEntry);
           this.indexLoaded = true;
           this.emitProgress();
         } else {
           // Lazy fallback: scan chapters sequentially, caching plain text in memory.
-          const collected: SearchEntry[] = [];
+          const collected: NormalizedSearchEntry[] = [];
           for (const chapter of this.manifest.chapters) {
             if (this.destroyed) return;
             try {
               const html = await this.loader.loadChapter(chapter);
               if (this.destroyed) return;
-              collected.push({
-                chapterId: chapter.id,
-                title: chapter.title,
-                text: extractHtmlPlainText(html),
-              });
+              collected.push(
+                toNormalizedEntry({
+                  chapterId: chapter.id,
+                  title: chapter.title,
+                  text: extractHtmlPlainText(html),
+                }),
+              );
               this.entries = [...collected];
               this.emitProgress();
             } catch {
@@ -535,7 +635,7 @@ export class SearchEngine {
   }
 
   search(query: string, limit = 50): SearchResult[] {
-    return searchEntries(this.entries, query, limit);
+    return runSearchOnNormalized(this.entries, query, limit);
   }
 
   destroy(): void {

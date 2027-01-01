@@ -155,7 +155,7 @@ export function createBookmarksPane(
 
       const date = document.createElement('div');
       date.className = 'kr-bookmark-date';
-      date.textContent = formatDate(bm.createdAt, lang);
+      date.textContent = formatDate(bm.createdAt, lang, 'numeric');
 
       mainBtn.append(topRow, date);
 

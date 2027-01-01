@@ -14,6 +14,7 @@ import {
   findPageForRect,
   getColumnsPerSpread,
   getMaxStartPage,
+  getOffsetForNode,
   getTotalTextLength,
   measureContentExtent,
   percentToChapterPosition,
@@ -369,7 +370,7 @@ export async function mountReader(
       } else if (tab === 'bookmarks') {
         bookmarksPane.render(bookmarks);
       } else if (tab === 'search') {
-        searchPane.ensureIndex();
+        searchPane.ensureIndex(true);
         searchPane.focusInput();
       }
     },
@@ -387,7 +388,6 @@ export async function mountReader(
 
   root.append(
     header,
-    drawer.backdrop,
     drawer.el,
     settingsPopover.backdrop,
     settingsPopover.el,
@@ -496,6 +496,37 @@ export async function mountReader(
     if (pageInChapter + cols >= pagesInChapter) {
       return { start, end: total };
     }
+
+    // Prefer caret hit-testing near the bottom-end corner so skewed/image-heavy pages match accurately.
+    const vpRect = viewport.getBoundingClientRect();
+    if (vpRect.width > 0 && vpRect.height > 0) {
+      const doc = content.ownerDocument as Document & {
+        caretRangeFromPoint?: (x: number, y: number) => Range | null;
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+      };
+      const endX = manifest.dir === 'rtl' ? vpRect.left + 24 : vpRect.right - 24;
+      const ySamples = [
+        vpRect.bottom - 24,
+        vpRect.bottom - vpRect.height * 0.25,
+        vpRect.top + vpRect.height * 0.5,
+      ];
+      for (const y of ySamples) {
+        if (typeof doc.caretRangeFromPoint === 'function') {
+          const r = doc.caretRangeFromPoint(endX, y);
+          if (r && content.contains(r.startContainer)) {
+            const off = getOffsetForNode(content, r.startContainer, r.startOffset);
+            if (off > start) return { start, end: Math.min(total, off) };
+          }
+        } else if (typeof doc.caretPositionFromPoint === 'function') {
+          const p = doc.caretPositionFromPoint(endX, y);
+          if (p && content.contains(p.offsetNode)) {
+            const off = getOffsetForNode(content, p.offsetNode, p.offset);
+            if (off > start) return { start, end: Math.min(total, off) };
+          }
+        }
+      }
+    }
+
     const approxEnd = Math.round(((pageInChapter + cols) / Math.max(1, pagesInChapter)) * total) - 1;
     return { start, end: Math.max(start, Math.min(total, approxEnd)) };
   }
@@ -905,15 +936,25 @@ export async function mountReader(
     if (idx === -1) return;
     await goToChapter(result.entry.chapterId, { anchor: result.entry.anchor });
     if (destroyed) return;
-    const range = findMatchRangeInDom(content, query);
+    const anchorEl = result.entry.anchor
+      ? content.querySelector(`#${escapeId(result.entry.anchor)}`)
+      : null;
+    const range =
+      findMatchRangeInDom(content, query, anchorEl) ?? findMatchRangeInDom(content, query);
     if (!range) return;
+    const prevTransition = content.style.transition;
     const rect = range.getBoundingClientRect();
     const contentRect = content.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
       const targetPage = findPageForRect(rect, contentRect, currentStride, manifest.dir, pagesInChapter);
       navSeq++;
+      content.style.transition = 'none';
       measureAndApplyLayout({ page: targetPage });
+      void content.offsetWidth;
+      flashRange(range);
+      content.style.transition = prevTransition;
       persistAndNotify();
+      return;
     }
     flashRange(range);
   }
