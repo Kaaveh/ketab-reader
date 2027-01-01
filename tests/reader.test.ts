@@ -111,9 +111,111 @@ describe('mountReader integration', () => {
     reader.destroy();
   });
 
-  it('registers <ketab-reader> and exposes reader lifecycle', () => {
+  it('registers <ketab-reader> and handles connect, ready, error, and disconnect', async () => {
     registerCustomElement('ketab-reader');
     expect(customElements.get('ketab-reader')).toBe(KetabReaderElement);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === 'https://example.test/fa/book.json') {
+          return new Response(JSON.stringify(faManifest), { status: 200 });
+        }
+        const body = chapters[url];
+        return body ? new Response(body, { status: 200 }) : new Response('no', { status: 404 });
+      }),
+    );
+
+    const el = document.createElement('ketab-reader') as KetabReaderElement;
+    const readyPromise = new Promise<CustomEvent>((resolve) =>
+      el.addEventListener('ketab-ready', (e) => resolve(e as CustomEvent), { once: true }),
+    );
+    el.setAttribute('src', 'https://example.test/fa/book.json');
+    el.setAttribute('storage-prefix', 'ce-test');
+    document.body.append(el);
+    await readyPromise;
+    expect(el.reader).not.toBeNull();
+    expect(el.querySelector('.kr-root')).not.toBeNull();
+
+    const errorPromise = new Promise<CustomEvent>((resolve) =>
+      el.addEventListener('ketab-error', (e) => resolve(e as CustomEvent), { once: true }),
+    );
+    el.setAttribute('src', 'https://example.test/missing/book.json');
+    await errorPromise;
+    expect(el.reader).toBeNull();
+
+    el.remove();
+    expect(el.reader).toBeNull();
+  });
+
+  it('does not overwrite saved localStorage progress on ResizeObserver before initial load completes', async () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          callbacks.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    let resolveFetch!: (res: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      })),
+    );
+
+    const key = 'ro-test:progress:test-fa';
+    const saved = { chapterId: 'ch-2', anchorOffset: 12, percent: 60, updatedAt: 42 };
+    localStorage.setItem(key, JSON.stringify(saved));
+
+    const container = document.createElement('div');
+    document.body.append(container);
+    const seen: LocationState[] = [];
+    const mountPromise = mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'ro-test',
+      onLocationChange: (loc) => seen.push(loc),
+    });
+
+    await vi.waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+    callbacks[0]([], {} as ResizeObserver);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(saved);
+    expect(seen).toHaveLength(0);
+
+    resolveFetch(new Response(chapters['https://example.test/fa/ch2.html'], { status: 200 }));
+    const reader = await mountPromise;
+    expect(reader.getLocation().chapterId).toBe('ch-2');
+    reader.destroy();
+  });
+
+  it('clamps settings, honors defaultTheme vs saved theme, and survives NaN page param', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const first = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'settings-test',
+      defaultTheme: 'cream',
+      initialLocation: { chapterId: 'ch-1', page: Number.NaN },
+    });
+    expect(first.getLocation().pageInChapter).toBe(0);
+    expect(first.getSettings().theme).toBe('cream');
+
+    first.updateSettings({ theme: 'black', fontSize: 99, lineHeight: 0.5 });
+    expect(first.getSettings()).toMatchObject({ theme: 'black', fontSize: 30, lineHeight: 1.3 });
+    first.destroy();
+
+    const second = await mountReader(container, {
+      src: faManifest,
+      storagePrefix: 'settings-test',
+      defaultTheme: 'cream',
+    });
+    expect(second.getSettings().theme).toBe('black');
+    second.destroy();
   });
 
   it('shows inline retry error when chapter fetch fails', async () => {

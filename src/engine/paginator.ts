@@ -62,7 +62,8 @@ export function clampPageStart(
   columnsPerSpread: 1 | 2,
 ): number {
   const maxStart = getMaxStartPage(pagesInChapter, columnsPerSpread);
-  const clamped = Math.min(maxStart, Math.max(0, Math.floor(page)));
+  const safePage = Number.isFinite(page) ? Math.floor(page) : 0;
+  const clamped = Math.min(maxStart, Math.max(0, safePage));
   return Math.floor(clamped / columnsPerSpread) * columnsPerSpread;
 }
 
@@ -209,6 +210,18 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return false;
 }
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as HTMLElement).tagName !== 'string') return false;
+  const el = target as HTMLElement;
+  const tag = el.tagName.toUpperCase();
+  if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return true;
+  if (el.getAttribute?.('role') === 'button') return true;
+  if (typeof el.closest === 'function' && el.closest('button, a, summary, [role="button"]')) {
+    return true;
+  }
+  return false;
+}
+
 export function resolveNavigationKey(
   event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>,
   dir: Direction,
@@ -226,6 +239,7 @@ export function resolveNavigationKey(
     case 'PageUp':
       return 'prev';
     case ' ':
+      if (isInteractiveTarget(event.target)) return null;
       return event.shiftKey ? 'prev' : 'next';
     case 'Home':
       return 'first';
@@ -276,6 +290,10 @@ export function getOffsetForNode(root: Node, targetNode: Node, targetOffset: num
       return total + Math.max(0, Math.min(targetOffset, (current.textContent ?? '').length));
     }
     if (targetNode.contains(current)) {
+      const max = Math.min(targetOffset, targetNode.childNodes.length);
+      for (let i = 0; i < max; i++) {
+        total += (targetNode.childNodes[i].textContent ?? '').length;
+      }
       return total;
     }
     total += (current.textContent ?? '').length;

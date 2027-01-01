@@ -226,6 +226,7 @@ export async function mountReader(
   let currentStride = 1;
   let currentAnchorOffset = 0;
   let destroyed = false;
+  let hasRendered = false;
   let loadSeq = 0;
   let navSeq = 0;
   let locationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -493,6 +494,7 @@ export async function mountReader(
     if (destroyed || seq !== loadSeq) return;
     chapterIndex = clampedIndex;
     content.innerHTML = html;
+    hasRendered = true;
     content.style.transform = 'translate3d(0, 0, 0)';
     pageInChapter = 0;
     measureAndApplyLayout(target);
@@ -503,6 +505,7 @@ export async function mountReader(
     const startNavSeq = navSeq;
     void waitForMediaAndFonts().then(() => {
       if (destroyed || seq !== loadSeq || navSeq !== startNavSeq) return;
+      const before = buildLocationState();
       const anchor = target?.anchor;
       measureAndApplyLayout(
         anchor
@@ -511,12 +514,21 @@ export async function mountReader(
             ? { lastSpread: true }
             : { anchorOffset: currentAnchorOffset },
       );
+      const after = buildLocationState();
+      if (
+        after.pageInChapter !== before.pageInChapter ||
+        after.pagesInChapter !== before.pagesInChapter ||
+        after.totalPages !== before.totalPages ||
+        after.percent !== before.percent
+      ) {
+        persistAndNotify();
+      }
       updateChrome();
     });
   }
 
   function handleReflow(): void {
-    if (destroyed) return;
+    if (destroyed || !hasRendered) return;
     const anchor = currentAnchorOffset;
     measureAndApplyLayout({ anchorOffset: anchor });
     persistAndNotify();
@@ -591,6 +603,7 @@ export async function mountReader(
     const frac = clamp(percent, 0, 100) / 100;
     const visualFrac = manifest.dir === 'rtl' ? 1 - frac : frac;
     seekTooltip.style.left = `${visualFrac * 100}%`;
+    seekTooltip.style.transform = `translateX(${-visualFrac * 100}%)`;
     seekTooltip.hidden = false;
   }
 

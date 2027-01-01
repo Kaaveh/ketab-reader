@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  captureVisibleAnchorOffset,
   clampPageStart,
   computeColumnLayout,
   computeGlobalProgress,
@@ -44,6 +45,8 @@ describe('paginator math', () => {
     expect(clampPageStart(-2, 5, 2)).toBe(0);
     expect(clampPageStart(3, 4, 2)).toBe(2);
     expect(clampPageStart(3, 5, 1)).toBe(3);
+    expect(clampPageStart(Number.NaN, 5, 2)).toBe(0);
+    expect(clampPageStart(Number.POSITIVE_INFINITY, 5, 2)).toBe(0);
   });
 
   it('mirrors translateX sign for RTL vs LTR', () => {
@@ -102,6 +105,15 @@ describe('paginator math', () => {
 
     const input = document.createElement('input');
     expect(resolveNavigationKey({ ...base, key: 'ArrowRight', target: input }, 'ltr')).toBeNull();
+
+    const btn = document.createElement('button');
+    const link = document.createElement('a');
+    const roleBtn = document.createElement('div');
+    roleBtn.setAttribute('role', 'button');
+    expect(resolveNavigationKey({ ...base, key: ' ', target: btn }, 'ltr')).toBeNull();
+    expect(resolveNavigationKey({ ...base, key: ' ', target: link }, 'rtl')).toBeNull();
+    expect(resolveNavigationKey({ ...base, key: ' ', target: roleBtn }, 'ltr')).toBeNull();
+    expect(resolveNavigationKey({ ...base, key: 'ArrowRight', target: btn }, 'ltr')).toBe('next');
   });
 
   it('detects horizontal swipes respecting threshold, ratio, dir, and selection', () => {
@@ -121,6 +133,17 @@ describe('paginator math', () => {
     expect(loc).not.toBeNull();
     expect(getOffsetForNode(el, loc!.node, loc!.offset)).toBe(13);
     expect(loc!.node.data.slice(loc!.offset)).toBe('gain');
+
+    const secondP = el.querySelectorAll('p')[1];
+    expect(getOffsetForNode(el, secondP, 1)).toBe(12);
+  });
+
+  it('captures visible anchor offset with proportional fallback when layout rects are empty', () => {
+    const el = document.createElement('div');
+    el.textContent = 'abcdefghij';
+    const rect = { left: 0, right: 400, top: 0, bottom: 600, width: 400, height: 600 } as DOMRect;
+    expect(captureVisibleAnchorOffset(el, rect, 'ltr', 0, 4)).toBe(0);
+    expect(captureVisibleAnchorOffset(el, rect, 'ltr', 2, 4)).toBe(5);
   });
 
   it('maps element rects to page indices for both RTL and LTR', () => {
