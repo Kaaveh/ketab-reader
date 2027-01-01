@@ -143,3 +143,13 @@ export interface SavedProgress {
   percent: number;
   updatedAt: number;
 }
+
+export interface Bookmark {
+  id: string;
+  chapterId: string;
+  chapterTitle: string;
+  anchorOffset: number;
+  pageLabel: number; // estimated global page at time of creation
+  excerpt: string; // first ~80 chars of visible page text
+  createdAt: number; // epoch ms
+}

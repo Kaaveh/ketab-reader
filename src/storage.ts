@@ -1,4 +1,4 @@
-import type { ReaderSettings, SavedProgress } from './types';
+import type { Bookmark, ReaderSettings, SavedProgress } from './types';
 
 export const DEFAULT_STORAGE_PREFIX = 'ketab-reader';
 
@@ -67,6 +67,10 @@ export function settingsKey(prefix: string): string {
   return `${prefix}:settings`;
 }
 
+export function bookmarksKey(prefix: string, bookId: string): string {
+  return `${prefix}:bookmarks:${bookId}`;
+}
+
 export function loadProgress(
   storage: SafeStorage,
   prefix: string,
@@ -126,4 +130,54 @@ export function saveSettings(
   settings: ReaderSettings,
 ): void {
   storage.set(settingsKey(prefix), JSON.stringify(settings));
+}
+
+export function loadBookmarks(
+  storage: SafeStorage,
+  prefix: string,
+  bookId: string,
+): Bookmark[] {
+  const raw = storage.get(bookmarksKey(prefix, bookId));
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const result: Bookmark[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const b = item as Partial<Bookmark>;
+      if (typeof b.id !== 'string' || !b.id) continue;
+      if (typeof b.chapterId !== 'string' || !b.chapterId) continue;
+      result.push({
+        id: b.id,
+        chapterId: b.chapterId,
+        chapterTitle: typeof b.chapterTitle === 'string' ? b.chapterTitle : '',
+        anchorOffset:
+          typeof b.anchorOffset === 'number' && Number.isFinite(b.anchorOffset)
+            ? Math.max(0, b.anchorOffset)
+            : 0,
+        pageLabel:
+          typeof b.pageLabel === 'number' && Number.isFinite(b.pageLabel)
+            ? Math.max(1, Math.round(b.pageLabel))
+            : 1,
+        excerpt: typeof b.excerpt === 'string' ? b.excerpt : '',
+        createdAt:
+          typeof b.createdAt === 'number' && Number.isFinite(b.createdAt)
+            ? b.createdAt
+            : 0,
+      });
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+export function saveBookmarks(
+  storage: SafeStorage,
+  prefix: string,
+  bookId: string,
+  bookmarks: readonly Bookmark[],
+): void {
+  storage.set(bookmarksKey(prefix, bookId), JSON.stringify(bookmarks));
 }

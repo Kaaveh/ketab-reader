@@ -85,9 +85,9 @@ export interface Bookmark {
 
 ## Acceptance criteria
 
-- [ ] Single Content Drawer opens cleanly on desktop (`<= 380px` panel) and mobile (full-viewport `100dvh` sheet with back button).
-- [ ] Hierarchical TOC expands/collapses with direction-correct chevrons, highlights active chapter, and jumps accurately.
-- [ ] Dog-ear bookmark toggle reflects current page state, persists across reloads, and lists entries with localized page numbers and Jalali/Gregorian dates.
-- [ ] Full-text search matches Persian variants (`ي`/`ی`, `ك`/`ک`, ZWNJ, diacritics), renders `<mark>` snippets, and jumps to the exact page containing the match.
-- [ ] Works seamlessly with both Quarto's native `search.json` format and the lazy chapter fallback.
-- [ ] `npx tsc --noEmit && npm test && npm run build` pass cleanly.
+- [x] Single Content Drawer opens cleanly on desktop (`<= 380px` panel) and mobile (full-viewport `100dvh` sheet with back button).
+- [x] Hierarchical TOC expands/collapses with direction-correct chevrons, highlights active chapter, and jumps accurately.
+- [x] Dog-ear bookmark toggle reflects current page state, persists across reloads, and lists entries with localized page numbers and Jalali/Gregorian dates.
+- [x] Full-text search matches Persian variants (`ي`/`ی`, `ك`/`ک`, ZWNJ, diacritics), renders `<mark>` snippets, and jumps to the exact page containing the match.
+- [x] Works seamlessly with both Quarto's native `search.json` format and the lazy chapter fallback.
+- [x] `npx tsc --noEmit && npm test && npm run build` pass cleanly.

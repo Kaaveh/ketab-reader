@@ -14,22 +14,28 @@ import {
   findPageForRect,
   getColumnsPerSpread,
   getMaxStartPage,
+  getOffsetForNode,
+  getTotalTextLength,
   measureContentExtent,
   percentToChapterPosition,
   resolveEffectiveSpread,
   resolveNavigationKey,
   stepPage,
 } from './engine/paginator';
+import { SearchEngine, findMatchRangeInDom, type SearchResult } from './engine/search';
 import { formatNumber, resolveStrings } from './locales';
 import {
   DEFAULT_STORAGE_PREFIX,
   createSafeStorage,
+  loadBookmarks,
   loadProgress,
   loadSettings,
+  saveBookmarks,
   saveProgress,
   saveSettings,
 } from './storage';
 import type {
+  Bookmark,
   LocationState,
   ReaderInstance,
   ReaderOptions,
@@ -37,17 +43,25 @@ import type {
   SpreadMode,
 } from './types';
 import {
+  createBookmarksPane,
+  findMatchingBookmark,
+  toggleBookmark,
+} from './ui/bookmarks-pane';
+import { createDrawer } from './ui/drawer';
+import {
   createFootnotePopover,
   escapeId,
   findFootnoteLink,
   findFootnoteTarget,
 } from './ui/footnote-popover';
 import { createIcon } from './ui/icons';
+import { createSearchPane } from './ui/search-pane';
 import {
   createSettingsPopover,
   normalizeSettings,
   resolveFonts,
 } from './ui/settings-popover';
+import { createTocPane } from './ui/toc-pane';
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
@@ -122,17 +136,32 @@ export async function mountReader(
   const headerEnd = document.createElement('div');
   headerEnd.className = 'kr-header-end';
 
-  // shortcut: wired to unified drawer in spec 003
   const tocBtn = document.createElement('button');
   tocBtn.type = 'button';
   tocBtn.className = 'kr-header-btn kr-toc-btn';
+  tocBtn.dataset.drawerTrigger = 'toc';
   tocBtn.setAttribute('aria-label', strings.toc);
   tocBtn.setAttribute('aria-expanded', 'false');
-  tocBtn.disabled = true;
   const tocLabel = document.createElement('span');
   tocLabel.className = 'kr-btn-label';
   tocLabel.textContent = strings.toc;
   tocBtn.append(createIcon('contents'), tocLabel);
+
+  const notesBtn = document.createElement('button');
+  notesBtn.type = 'button';
+  notesBtn.className = 'kr-header-btn kr-notes-btn kr-desktop-only';
+  notesBtn.dataset.drawerTrigger = 'notes';
+  notesBtn.setAttribute('aria-label', strings.notes);
+  notesBtn.setAttribute('aria-expanded', 'false');
+  notesBtn.append(createIcon('note'));
+
+  const searchBtn = document.createElement('button');
+  searchBtn.type = 'button';
+  searchBtn.className = 'kr-header-btn kr-search-btn kr-desktop-only';
+  searchBtn.dataset.drawerTrigger = 'search';
+  searchBtn.setAttribute('aria-label', strings.search);
+  searchBtn.setAttribute('aria-expanded', 'false');
+  searchBtn.append(createIcon('search'));
 
   const settingsBtn = document.createElement('button');
   settingsBtn.type = 'button';
@@ -143,7 +172,7 @@ export async function mountReader(
   settingsLabel.textContent = strings.settings;
   settingsBtn.append(createIcon('settings'), settingsLabel);
 
-  headerEnd.append(tocBtn, settingsBtn);
+  headerEnd.append(tocBtn, notesBtn, searchBtn, settingsBtn);
 
   if (options.onBack || options.backUrl) {
     const backIcon = createIcon(manifest.dir === 'rtl' ? 'backRight' : 'backLeft');
@@ -189,14 +218,25 @@ export async function mountReader(
   const paper = document.createElement('div');
   paper.className = 'kr-paper';
 
+  const bookmarkBtn = document.createElement('button');
+  bookmarkBtn.type = 'button';
+  bookmarkBtn.className = 'kr-bookmark-btn';
+  bookmarkBtn.setAttribute('aria-label', strings.addBookmark);
+  bookmarkBtn.setAttribute('aria-pressed', 'false');
+  bookmarkBtn.append(createIcon('bookmark'));
+
   const viewport = document.createElement('div');
   viewport.className = 'kr-viewport';
+
+  const flashLayer = document.createElement('div');
+  flashLayer.className = 'kr-search-flash-layer';
+  flashLayer.setAttribute('aria-hidden', 'true');
 
   const content = document.createElement('article');
   content.className = 'kr-content';
   content.setAttribute('aria-live', 'off');
-  viewport.append(content);
-  paper.append(viewport);
+  viewport.append(content, flashLayer);
+  paper.append(bookmarkBtn, viewport);
 
   const statusEl = document.createElement('div');
   statusEl.className = 'kr-status';
@@ -263,6 +303,83 @@ export async function mountReader(
     onUpdate: (patch) => updateSettings(patch),
   });
 
+  const searchEngine = new SearchEngine({ manifest, baseUrl, loader });
+
+  const tocPane = createTocPane({
+    toc: manifest.toc,
+    dir: manifest.dir,
+    strings,
+    onNavigate: (chapterId, anchor) => {
+      drawer.close(false);
+      void goToChapter(chapterId, { anchor }).then(() => {
+        if (!destroyed) root.focus();
+      });
+    },
+  });
+
+  const bookmarksPane = createBookmarksPane({
+    lang: manifest.lang,
+    strings,
+    chapters: manifest.chapters,
+    onNavigate: (bm) => {
+      drawer.close(false);
+      void navigateToBookmark(bm).then(() => {
+        if (!destroyed) root.focus();
+      });
+    },
+    onDelete: (bookmarkId) => {
+      bookmarks = bookmarks.filter((b) => b.id !== bookmarkId);
+      saveBookmarks(storage, prefix, manifest.id, bookmarks);
+      bookmarksPane.render(bookmarks);
+      syncBookmarkButton();
+    },
+  });
+
+  const notesPlaceholder = document.createElement('div');
+  notesPlaceholder.className = 'kr-notes-pane';
+  const notesEmpty = document.createElement('p');
+  notesEmpty.className = 'kr-drawer-empty';
+  notesEmpty.textContent = strings.noNotes;
+  notesPlaceholder.append(notesEmpty);
+
+  const searchPane = createSearchPane({
+    engine: searchEngine,
+    lang: manifest.lang,
+    strings,
+    onSelectResult: (result, query) => {
+      drawer.close(false);
+      void navigateToSearchResult(result, query).then(() => {
+        if (!destroyed) root.focus();
+      });
+    },
+  });
+
+  const drawer = createDrawer({
+    root,
+    dir: manifest.dir,
+    strings,
+    triggerButtons: [tocBtn, notesBtn, searchBtn],
+    onOpen: () => {
+      settingsPopover.close(false);
+      footnotePopover.close(false);
+    },
+    onTabChange: (tab) => {
+      if (tab === 'toc') {
+        const current = manifest.chapters[chapterIndex];
+        if (current) tocPane.setActiveChapter(current.id, true);
+      } else if (tab === 'bookmarks') {
+        bookmarksPane.render(bookmarks);
+      } else if (tab === 'search') {
+        searchPane.ensureIndex(true);
+        searchPane.focusInput();
+      }
+    },
+  });
+  drawer.setPanelContent('toc', tocPane.el);
+  drawer.setPanelContent('bookmarks', bookmarksPane.el);
+  drawer.setPanelContent('notes', notesPlaceholder);
+  drawer.setPanelContent('search', searchPane.el);
+
   const footnotePopover = createFootnotePopover({
     root,
     strings,
@@ -271,6 +388,7 @@ export async function mountReader(
 
   root.append(
     header,
+    drawer.el,
     settingsPopover.backdrop,
     settingsPopover.el,
     stage,
@@ -282,6 +400,7 @@ export async function mountReader(
 
   // Reader state
   const measuredPages = new Map<string, number>();
+  let bookmarks: Bookmark[] = loadBookmarks(storage, prefix, manifest.id);
   let chapterIndex = 0;
   let pageInChapter = 0;
   let pagesInChapter = 1;
@@ -292,6 +411,7 @@ export async function mountReader(
   let loadSeq = 0;
   let navSeq = 0;
   let locationTimer: ReturnType<typeof setTimeout> | null = null;
+  let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let resizeFrame: number | null = null;
   let isSeeking = false;
   let chromeHidden = false;
@@ -368,6 +488,91 @@ export async function mountReader(
     seekbar.style.setProperty('--kr-progress-pct', `${clamp(percent, 0, 100)}%`);
   }
 
+  function getVisibleOffsetRange(): { start: number; end: number } {
+    const total = getTotalTextLength(content);
+    if (total === 0) return { start: 0, end: 0 };
+    const cols = getColumnsPerSpread(getEffectiveSpread());
+    const start = Math.min(total, Math.max(0, currentAnchorOffset));
+    if (pageInChapter + cols >= pagesInChapter) {
+      return { start, end: total };
+    }
+
+    // Prefer caret hit-testing near the bottom-end corner so skewed/image-heavy pages match accurately.
+    const vpRect = viewport.getBoundingClientRect();
+    if (vpRect.width > 0 && vpRect.height > 0) {
+      const doc = content.ownerDocument as Document & {
+        caretRangeFromPoint?: (x: number, y: number) => Range | null;
+        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+      };
+      const endX = manifest.dir === 'rtl' ? vpRect.left + 24 : vpRect.right - 24;
+      const ySamples = [
+        vpRect.bottom - 24,
+        vpRect.bottom - vpRect.height * 0.25,
+        vpRect.top + vpRect.height * 0.5,
+      ];
+      for (const y of ySamples) {
+        if (typeof doc.caretRangeFromPoint === 'function') {
+          const r = doc.caretRangeFromPoint(endX, y);
+          if (r && content.contains(r.startContainer)) {
+            const off = getOffsetForNode(content, r.startContainer, r.startOffset);
+            if (off > start) return { start, end: Math.min(total, off) };
+          }
+        } else if (typeof doc.caretPositionFromPoint === 'function') {
+          const p = doc.caretPositionFromPoint(endX, y);
+          if (p && content.contains(p.offsetNode)) {
+            const off = getOffsetForNode(content, p.offsetNode, p.offset);
+            if (off > start) return { start, end: Math.min(total, off) };
+          }
+        }
+      }
+    }
+
+    const approxEnd = Math.round(((pageInChapter + cols) / Math.max(1, pagesInChapter)) * total) - 1;
+    return { start, end: Math.max(start, Math.min(total, approxEnd)) };
+  }
+
+  function syncBookmarkButton(): void {
+    const chapter = manifest.chapters[chapterIndex];
+    if (!chapter) return;
+    const range = getVisibleOffsetRange();
+    const matched = Boolean(findMatchingBookmark(bookmarks, chapter.id, range.start, range.end));
+    bookmarkBtn.setAttribute('aria-pressed', String(matched));
+    bookmarkBtn.setAttribute('aria-label', matched ? strings.removeBookmark : strings.addBookmark);
+  }
+
+  function clearSearchFlash(): void {
+    if (flashTimer !== null) {
+      clearTimeout(flashTimer);
+      flashTimer = null;
+    }
+    flashLayer.replaceChildren();
+  }
+
+  function flashRange(range: Range): void {
+    clearSearchFlash();
+    const vpRect = viewport.getBoundingClientRect();
+    const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    if (rects.length === 0 && vpRect.width > 0) {
+      const r = range.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) rects.push(r);
+    }
+    for (const r of rects) {
+      const box = document.createElement('div');
+      box.className = 'kr-search-flash';
+      box.style.left = `${r.left - vpRect.left - 3}px`;
+      box.style.top = `${r.top - vpRect.top - 2}px`;
+      box.style.width = `${r.width + 6}px`;
+      box.style.height = `${r.height + 4}px`;
+      flashLayer.append(box);
+    }
+    if (flashLayer.childNodes.length > 0) {
+      flashTimer = setTimeout(() => {
+        flashTimer = null;
+        flashLayer.replaceChildren();
+      }, 1800);
+    }
+  }
+
   function updateChrome(): void {
     const loc = buildLocationState();
     const chapter = manifest.chapters[chapterIndex];
@@ -391,6 +596,11 @@ export async function mountReader(
     nextBtn.disabled = atEnd;
     footerPrevBtn.disabled = atStart;
     footerNextBtn.disabled = atEnd;
+
+    if (chapter) {
+      tocPane.setActiveChapter(chapter.id, false);
+    }
+    syncBookmarkButton();
   }
 
   function applyTransform(): void {
@@ -578,6 +788,7 @@ export async function mountReader(
     const chapter = manifest.chapters[clampedIndex];
     const seq = ++loadSeq;
     statusEl.hidden = true;
+    clearSearchFlash();
     footnotePopover.close(false);
 
     let html: string;
@@ -636,6 +847,7 @@ export async function mountReader(
 
   async function step(delta: 1 | -1): Promise<void> {
     if (destroyed) return;
+    clearSearchFlash();
     const cols = getColumnsPerSpread(getEffectiveSpread());
     const result = stepPage(
       chapterIndex,
@@ -707,15 +919,94 @@ export async function mountReader(
     seekTooltip.hidden = false;
   }
 
+  async function navigateToBookmark(bm: Bookmark): Promise<void> {
+    const idx = loader.getChapterIndex(bm.chapterId);
+    if (idx === -1) return;
+    if (idx === chapterIndex && content.innerHTML) {
+      navSeq++;
+      measureAndApplyLayout({ anchorOffset: bm.anchorOffset });
+      persistAndNotify();
+      return;
+    }
+    await loadAndRenderChapter(idx, { anchorOffset: bm.anchorOffset });
+  }
+
+  async function navigateToSearchResult(result: SearchResult, query: string): Promise<void> {
+    const idx = loader.getChapterIndex(result.entry.chapterId);
+    if (idx === -1) return;
+    await goToChapter(result.entry.chapterId, { anchor: result.entry.anchor });
+    if (destroyed) return;
+    const anchorEl = result.entry.anchor
+      ? content.querySelector(`#${escapeId(result.entry.anchor)}`)
+      : null;
+    const range =
+      findMatchRangeInDom(content, query, anchorEl) ?? findMatchRangeInDom(content, query);
+    if (!range) return;
+    const prevTransition = content.style.transition;
+    const rect = range.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      const targetPage = findPageForRect(rect, contentRect, currentStride, manifest.dir, pagesInChapter);
+      navSeq++;
+      content.style.transition = 'none';
+      measureAndApplyLayout({ page: targetPage });
+      void content.offsetWidth;
+      flashRange(range);
+      content.style.transition = prevTransition;
+      persistAndNotify();
+      return;
+    }
+    flashRange(range);
+  }
+
   // Event listeners
+  const onTocToggle = () => drawer.toggle('toc', tocBtn);
+  const onNotesToggle = () => drawer.toggle('notes', notesBtn);
+  const onSearchToggle = () => drawer.toggle('search', searchBtn);
+  tocBtn.addEventListener('click', onTocToggle);
+  notesBtn.addEventListener('click', onNotesToggle);
+  searchBtn.addEventListener('click', onSearchToggle);
+
+  const onBookmarkToggle = () => {
+    const chapter = manifest.chapters[chapterIndex];
+    if (!chapter) return;
+    const loc = buildLocationState();
+    const range = getVisibleOffsetRange();
+    const rawText = content.textContent ?? '';
+    const excerptSlice = rawText.slice(range.start, range.start + 160);
+    const result = toggleBookmark(bookmarks, manifest.chapters, {
+      chapterId: chapter.id,
+      chapterTitle: chapter.title,
+      anchorOffset: loc.anchorOffset,
+      pageLabel: loc.globalPage,
+      excerpt: excerptSlice,
+      rangeStart: range.start,
+      rangeEnd: range.end,
+    });
+    bookmarks = result.bookmarks;
+    saveBookmarks(storage, prefix, manifest.id, bookmarks);
+    syncBookmarkButton();
+    if (drawer.isOpen() && drawer.getActiveTab() === 'bookmarks') {
+      bookmarksPane.render(bookmarks);
+    }
+  };
+  bookmarkBtn.addEventListener('click', onBookmarkToggle);
+
   const onSettingsToggle = () => {
+    drawer.close(false);
     footnotePopover.close(false);
     settingsPopover.toggle();
   };
   settingsBtn.addEventListener('click', onSettingsToggle);
 
-  const onPrevClick = () => void step(-1);
-  const onNextClick = () => void step(1);
+  const onPrevClick = () => {
+    clearSearchFlash();
+    void step(-1);
+  };
+  const onNextClick = () => {
+    clearSearchFlash();
+    void step(1);
+  };
   prevBtn.addEventListener('click', onPrevClick);
   nextBtn.addEventListener('click', onNextClick);
   footerPrevBtn.addEventListener('click', onPrevClick);
@@ -728,13 +1019,14 @@ export async function mountReader(
     if (!targetEl) return;
     event.preventDefault();
     event.stopPropagation();
+    drawer.close(false);
     settingsPopover.close(false);
     footnotePopover.open(link, targetEl);
   };
   content.addEventListener('click', onContentClick);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (settingsPopover.isOpen() || footnotePopover.isOpen()) return;
+    if (drawer.isOpen() || settingsPopover.isOpen() || footnotePopover.isOpen()) return;
     const action = resolveNavigationKey(event, manifest.dir);
     if (!action) return;
     event.preventDefault();
@@ -776,7 +1068,7 @@ export async function mountReader(
   const onStageClick = (event: MouseEvent) => {
     if (Date.now() - lastSwipeAt < 350) return;
     if (getReaderWidth() >= MOBILE_BREAKPOINT) return;
-    if (settingsPopover.isOpen() || footnotePopover.isOpen()) return;
+    if (drawer.isOpen() || settingsPopover.isOpen() || footnotePopover.isOpen()) return;
     if (hasTextSelection() || isInteractiveClickTarget(event.target)) return;
     const rect = stage.getBoundingClientRect();
     if (rect.width <= 0) return;
@@ -868,6 +1160,10 @@ export async function mountReader(
       if (destroyed) return;
       destroyed = true;
       loader.cancelPendingPrefetch();
+      clearSearchFlash();
+      searchPane.destroy();
+      searchEngine.destroy();
+      drawer.destroy();
       settingsPopover.destroy();
       footnotePopover.destroy();
       if (locationTimer !== null) clearTimeout(locationTimer);
@@ -877,6 +1173,10 @@ export async function mountReader(
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       document.removeEventListener('keydown', onKeyDown);
+      tocBtn.removeEventListener('click', onTocToggle);
+      notesBtn.removeEventListener('click', onNotesToggle);
+      searchBtn.removeEventListener('click', onSearchToggle);
+      bookmarkBtn.removeEventListener('click', onBookmarkToggle);
       settingsBtn.removeEventListener('click', onSettingsToggle);
       prevBtn.removeEventListener('click', onPrevClick);
       nextBtn.removeEventListener('click', onNextClick);

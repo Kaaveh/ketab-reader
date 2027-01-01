@@ -89,12 +89,16 @@ export function formatNumber(n: number, lang: string): string {
   return new Intl.NumberFormat(locale, { useGrouping: false }).format(n);
 }
 
-export function formatDate(timestamp: number, lang: string): string {
+export function formatDate(
+  timestamp: number,
+  lang: string,
+  style: 'long' | 'numeric' = 'long',
+): string {
   const isFa = lang.toLowerCase().startsWith('fa');
   const locale = isFa ? 'fa-IR-u-ca-persian' : lang || 'en';
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(timestamp));
+  const options: Intl.DateTimeFormatOptions =
+    style === 'numeric'
+      ? { year: 'numeric', month: '2-digit', day: '2-digit' }
+      : { year: 'numeric', month: 'long', day: 'numeric' };
+  return new Intl.DateTimeFormat(locale, options).format(new Date(timestamp));
 }

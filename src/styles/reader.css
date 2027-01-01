@@ -42,7 +42,7 @@
   max-width: 76rem;
   height: 100%;
   margin-inline: auto;
-  padding-block: var(--kr-space-5);
+  padding-block: 2.35rem var(--kr-space-5);
   padding-inline: 2.5rem;
   background: var(--kr-page-bg);
   border: 1px solid var(--kr-border);
@@ -198,7 +198,7 @@
     max-width: 100%;
     border: 0;
     border-radius: 0;
-    padding-block: var(--kr-space-4);
+    padding-block: 2.75rem var(--kr-space-4);
     padding-inline: var(--kr-space-4);
   }
 
