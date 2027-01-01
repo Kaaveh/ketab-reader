@@ -17,6 +17,18 @@
   --kr-accent: #219693;
   --kr-danger: #c0392b;
 
+  /* Highlight swatch & mark palette */
+  --kr-swatch-yellow: #e6c84f;
+  --kr-swatch-green: #5bb974;
+  --kr-swatch-blue: #5aa9e6;
+  --kr-swatch-pink: #e882a6;
+  --kr-swatch-olive: #a09656;
+  --kr-hl-yellow: rgba(230, 200, 79, 0.35);
+  --kr-hl-green: rgba(91, 185, 116, 0.35);
+  --kr-hl-blue: rgba(90, 169, 230, 0.35);
+  --kr-hl-pink: rgba(232, 130, 166, 0.35);
+  --kr-hl-olive: rgba(160, 150, 86, 0.35);
+
   /* Spacing, radius, and z-index scale */
   --kr-space-1: 0.25rem;
   --kr-space-2: 0.5rem;
@@ -75,6 +87,11 @@
   --kr-dialog-border: #4a4c50;
   --kr-accent: #4ecdc4;
   --kr-danger: #ff8a8a;
+  --kr-hl-yellow: rgba(230, 200, 79, 0.28);
+  --kr-hl-green: rgba(91, 185, 116, 0.28);
+  --kr-hl-blue: rgba(90, 169, 230, 0.28);
+  --kr-hl-pink: rgba(232, 130, 166, 0.28);
+  --kr-hl-olive: rgba(160, 150, 86, 0.28);
 }
 
 .kr-root[data-theme='black'] {
@@ -93,4 +110,9 @@
   --kr-dialog-border: #3a3a3a;
   --kr-accent: #4ecdc4;
   --kr-danger: #ff6b6b;
+  --kr-hl-yellow: rgba(230, 200, 79, 0.28);
+  --kr-hl-green: rgba(91, 185, 116, 0.28);
+  --kr-hl-blue: rgba(90, 169, 230, 0.28);
+  --kr-hl-pink: rgba(232, 130, 166, 0.28);
+  --kr-hl-olive: rgba(160, 150, 86, 0.28);
 }

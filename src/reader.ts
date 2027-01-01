@@ -1,4 +1,10 @@
 import './styles/reader.css';
+import {
+  applyHighlights,
+  findHighlightRange,
+  unwrapHighlight,
+  type OffsetRange,
+} from './engine/highlights';
 import { ChapterLoader, loadManifest } from './engine/loader';
 import {
   MOBILE_BREAKPOINT,
@@ -28,14 +34,17 @@ import {
   DEFAULT_STORAGE_PREFIX,
   createSafeStorage,
   loadBookmarks,
+  loadNotes,
   loadProgress,
   loadSettings,
   saveBookmarks,
+  saveNotes,
   saveProgress,
   saveSettings,
 } from './storage';
 import type {
   Bookmark,
+  HighlightNote,
   LocationState,
   ReaderInstance,
   ReaderOptions,
@@ -55,6 +64,8 @@ import {
   findFootnoteTarget,
 } from './ui/footnote-popover';
 import { createIcon } from './ui/icons';
+import { createNoteDialog, type NoteSubmitPayload } from './ui/note-dialog';
+import { createNotesPane, mergeById, parseImportPayload } from './ui/notes-pane';
 import { createSearchPane } from './ui/search-pane';
 import {
   createSettingsPopover,
@@ -335,12 +346,41 @@ export async function mountReader(
     },
   });
 
-  const notesPlaceholder = document.createElement('div');
-  notesPlaceholder.className = 'kr-notes-pane';
-  const notesEmpty = document.createElement('p');
-  notesEmpty.className = 'kr-drawer-empty';
-  notesEmpty.textContent = strings.noNotes;
-  notesPlaceholder.append(notesEmpty);
+  const notesPane = createNotesPane({
+    bookId: manifest.id,
+    lang: manifest.lang,
+    strings,
+    chapters: manifest.chapters,
+    getExportData: () => ({ bookmarks, notes }),
+    onNavigate: (note) => {
+      drawer.close(false);
+      void navigateToNote(note, false).then(() => {
+        if (!destroyed) root.focus();
+      });
+    },
+    onEdit: (note) => {
+      drawer.close(false);
+      void navigateToNote(note, true);
+    },
+    onImport: (rawJson) => {
+      const incoming = parseImportPayload(rawJson, manifest.id);
+      bookmarks = mergeById(bookmarks, incoming.bookmarks);
+      notes = mergeById(notes, incoming.notes);
+      saveBookmarks(storage, prefix, manifest.id, bookmarks);
+      saveNotes(storage, prefix, manifest.id, notes);
+      bookmarksPane.render(bookmarks);
+      notesPane.render(notes);
+      syncBookmarkButton();
+      if (hasRendered) {
+        applyChapterHighlights();
+        syncNotePageLabels();
+      }
+      return {
+        syncedNotes: incoming.notes.length,
+        syncedBookmarks: incoming.bookmarks.length,
+      };
+    },
+  });
 
   const searchPane = createSearchPane({
     engine: searchEngine,
@@ -362,6 +402,7 @@ export async function mountReader(
     onOpen: () => {
       settingsPopover.close(false);
       footnotePopover.close(false);
+      noteDialog.close(false);
     },
     onTabChange: (tab) => {
       if (tab === 'toc') {
@@ -369,6 +410,8 @@ export async function mountReader(
         if (current) tocPane.setActiveChapter(current.id, true);
       } else if (tab === 'bookmarks') {
         bookmarksPane.render(bookmarks);
+      } else if (tab === 'notes') {
+        notesPane.render(notes);
       } else if (tab === 'search') {
         searchPane.ensureIndex(true);
         searchPane.focusInput();
@@ -377,13 +420,32 @@ export async function mountReader(
   });
   drawer.setPanelContent('toc', tocPane.el);
   drawer.setPanelContent('bookmarks', bookmarksPane.el);
-  drawer.setPanelContent('notes', notesPlaceholder);
+  drawer.setPanelContent('notes', notesPane.el);
   drawer.setPanelContent('search', searchPane.el);
 
   const footnotePopover = createFootnotePopover({
     root,
     strings,
     sanitizeHtml: options.sanitizeHtml,
+  });
+
+  const noteDialog = createNoteDialog({
+    root,
+    content,
+    strings,
+    canOpen: () =>
+      !destroyed &&
+      hasRendered &&
+      !drawer.isOpen() &&
+      !settingsPopover.isOpen() &&
+      !footnotePopover.isOpen(),
+    onBeforeOpen: () => {
+      drawer.close(false);
+      settingsPopover.close(false);
+      footnotePopover.close(false);
+    },
+    onSubmit: (payload) => handleNoteSubmit(payload),
+    onDelete: (noteId) => handleNoteDelete(noteId),
   });
 
   root.append(
@@ -395,12 +457,17 @@ export async function mountReader(
     footer,
     footnotePopover.backdrop,
     footnotePopover.el,
+    noteDialog.el,
+    noteDialog.confirmBackdrop,
+    noteDialog.confirmEl,
   );
   container.replaceChildren(root);
 
   // Reader state
   const measuredPages = new Map<string, number>();
   let bookmarks: Bookmark[] = loadBookmarks(storage, prefix, manifest.id);
+  let notes: HighlightNote[] = loadNotes(storage, prefix, manifest.id);
+  let resolvedNoteRanges = new Map<string, OffsetRange>();
   let chapterIndex = 0;
   let pageInChapter = 0;
   let pagesInChapter = 1;
@@ -790,6 +857,7 @@ export async function mountReader(
     statusEl.hidden = true;
     clearSearchFlash();
     footnotePopover.close(false);
+    noteDialog.close(false);
 
     let html: string;
     try {
@@ -805,10 +873,12 @@ export async function mountReader(
     if (destroyed || seq !== loadSeq) return;
     chapterIndex = clampedIndex;
     content.innerHTML = html;
+    applyChapterHighlights();
     hasRendered = true;
     content.style.transform = 'translate3d(0, 0, 0)';
     pageInChapter = 0;
     measureAndApplyLayout(target);
+    syncNotePageLabels();
     persistAndNotify();
     loader.prefetchAdjacent(chapterIndex);
 
@@ -832,6 +902,7 @@ export async function mountReader(
         after.totalPages !== before.totalPages ||
         after.percent !== before.percent
       ) {
+        syncNotePageLabels();
         persistAndNotify();
       }
       updateChrome();
@@ -842,6 +913,7 @@ export async function mountReader(
     if (destroyed || !hasRendered) return;
     const anchor = currentAnchorOffset;
     measureAndApplyLayout({ anchorOffset: anchor });
+    syncNotePageLabels();
     persistAndNotify();
   }
 
@@ -917,6 +989,131 @@ export async function mountReader(
     seekTooltip.style.left = `${visualFrac * 100}%`;
     seekTooltip.style.transform = `translateX(${-visualFrac * 100}%)`;
     seekTooltip.hidden = false;
+  }
+
+  function applyChapterHighlights(): void {
+    const chapter = manifest.chapters[chapterIndex];
+    if (!chapter) return;
+    resolvedNoteRanges = applyHighlights(content, notes, chapter.id);
+  }
+
+  function syncNotePageLabels(): void {
+    const chapter = manifest.chapters[chapterIndex];
+    if (!chapter) return;
+    const cols = getColumnsPerSpread(getEffectiveSpread());
+    const estimated = getEstimatedPages();
+    let changed = false;
+    for (const note of notes) {
+      if (note.chapterId !== chapter.id) continue;
+      const offset = resolvedNoteRanges.get(note.id)?.startOffset ?? note.startOffset;
+      const page = findPageForOffset(offset);
+      const { globalPage } = computeGlobalProgress(estimated, chapterIndex, page, cols);
+      if (note.pageLabel !== globalPage) {
+        note.pageLabel = globalPage;
+        changed = true;
+      }
+    }
+    if (changed) {
+      saveNotes(storage, prefix, manifest.id, notes);
+      if (drawer.isOpen() && drawer.getActiveTab() === 'notes') {
+        notesPane.render(notes);
+      }
+    }
+  }
+
+  function handleNoteSubmit(payload: NoteSubmitPayload): void {
+    const chapter = manifest.chapters[chapterIndex];
+    if (!chapter) return;
+    const now = Date.now();
+    if (payload.existingId) {
+      const idx = notes.findIndex((n) => n.id === payload.existingId);
+      if (idx === -1) return;
+      notes[idx] = {
+        ...notes[idx],
+        color: payload.color,
+        note: payload.note,
+        updatedAt: now,
+      };
+    } else {
+      const page = findPageForOffset(payload.anchor.startOffset);
+      const cols = getColumnsPerSpread(getEffectiveSpread());
+      const { globalPage } = computeGlobalProgress(getEstimatedPages(), chapterIndex, page, cols);
+      const id = `${chapter.id}-${payload.anchor.startOffset}-${now}-${Math.random().toString(36).slice(2, 6)}`;
+      notes.push({
+        id,
+        chapterId: chapter.id,
+        chapterTitle: chapter.title,
+        quote: payload.anchor.quote,
+        prefix: payload.anchor.prefix,
+        suffix: payload.anchor.suffix,
+        startOffset: payload.anchor.startOffset,
+        endOffset: payload.anchor.endOffset,
+        color: payload.color,
+        note: payload.note,
+        pageLabel: globalPage,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    saveNotes(storage, prefix, manifest.id, notes);
+    applyChapterHighlights();
+    if (drawer.isOpen() && drawer.getActiveTab() === 'notes') {
+      notesPane.render(notes);
+    }
+  }
+
+  function handleNoteDelete(noteId: string): void {
+    notes = notes.filter((n) => n.id !== noteId);
+    saveNotes(storage, prefix, manifest.id, notes);
+    unwrapHighlight(content, noteId);
+    if (drawer.isOpen() && drawer.getActiveTab() === 'notes') {
+      notesPane.render(notes);
+    }
+  }
+
+  async function navigateToNote(note: HighlightNote, openEditor: boolean): Promise<void> {
+    const idx = loader.getChapterIndex(note.chapterId);
+    if (idx === -1) return;
+    const needsLoad = idx !== chapterIndex || !content.innerHTML;
+    if (needsLoad) {
+      await loadAndRenderChapter(idx, { anchorOffset: note.startOffset });
+    }
+    if (destroyed) return;
+    if (!needsLoad) {
+      applyChapterHighlights();
+    }
+    const range = findHighlightRange(content, note.id);
+    if (range) {
+      const rect = range.getBoundingClientRect();
+      const contentRect = content.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        const targetPage = findPageForRect(
+          rect,
+          contentRect,
+          currentStride,
+          manifest.dir,
+          pagesInChapter,
+        );
+        const prevTransition = content.style.transition;
+        navSeq++;
+        content.style.transition = 'none';
+        measureAndApplyLayout({ page: targetPage });
+        void content.offsetWidth;
+        const freshRect = range.getBoundingClientRect();
+        flashRange(range);
+        content.style.transition = prevTransition;
+        persistAndNotify();
+        if (openEditor) noteDialog.openForEdit(note, freshRect);
+        return;
+      }
+      flashRange(range);
+      if (openEditor) noteDialog.openForEdit(note, null);
+      return;
+    }
+    navSeq++;
+    measureAndApplyLayout({ anchorOffset: note.startOffset });
+    persistAndNotify();
+    if (openEditor) noteDialog.openForEdit(note, null);
   }
 
   async function navigateToBookmark(bm: Bookmark): Promise<void> {
@@ -995,6 +1192,7 @@ export async function mountReader(
   const onSettingsToggle = () => {
     drawer.close(false);
     footnotePopover.close(false);
+    noteDialog.close(false);
     settingsPopover.toggle();
   };
   settingsBtn.addEventListener('click', onSettingsToggle);
@@ -1014,19 +1212,42 @@ export async function mountReader(
 
   const onContentClick = (event: MouseEvent) => {
     const link = findFootnoteLink(event.target, content);
-    if (!link) return;
-    const targetEl = findFootnoteTarget(content, link);
-    if (!targetEl) return;
+    if (link) {
+      const targetEl = findFootnoteTarget(content, link);
+      if (!targetEl) return;
+      event.preventDefault();
+      event.stopPropagation();
+      drawer.close(false);
+      settingsPopover.close(false);
+      noteDialog.close(false);
+      footnotePopover.open(link, targetEl);
+      return;
+    }
+    if (hasTextSelection()) return;
+    const target = event.target as Element | null;
+    const mark = target?.closest?.('mark.kr-highlight[data-note-id]') as HTMLElement | null;
+    if (!mark || !content.contains(mark)) return;
+    const noteId = mark.dataset.noteId;
+    if (!noteId) return;
+    const note = notes.find((n) => n.id === noteId);
+    if (!note) return;
     event.preventDefault();
     event.stopPropagation();
-    drawer.close(false);
-    settingsPopover.close(false);
-    footnotePopover.open(link, targetEl);
+    const range = findHighlightRange(content, noteId);
+    const rect = range ? range.getBoundingClientRect() : mark.getBoundingClientRect();
+    noteDialog.openForEdit(note, rect);
   };
   content.addEventListener('click', onContentClick);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (drawer.isOpen() || settingsPopover.isOpen() || footnotePopover.isOpen()) return;
+    if (
+      drawer.isOpen() ||
+      settingsPopover.isOpen() ||
+      footnotePopover.isOpen() ||
+      noteDialog.isOpen()
+    ) {
+      return;
+    }
     const action = resolveNavigationKey(event, manifest.dir);
     if (!action) return;
     event.preventDefault();
@@ -1068,7 +1289,14 @@ export async function mountReader(
   const onStageClick = (event: MouseEvent) => {
     if (Date.now() - lastSwipeAt < 350) return;
     if (getReaderWidth() >= MOBILE_BREAKPOINT) return;
-    if (drawer.isOpen() || settingsPopover.isOpen() || footnotePopover.isOpen()) return;
+    if (
+      drawer.isOpen() ||
+      settingsPopover.isOpen() ||
+      footnotePopover.isOpen() ||
+      noteDialog.isOpen()
+    ) {
+      return;
+    }
     if (hasTextSelection() || isInteractiveClickTarget(event.target)) return;
     const rect = stage.getBoundingClientRect();
     if (rect.width <= 0) return;
@@ -1166,6 +1394,7 @@ export async function mountReader(
       drawer.destroy();
       settingsPopover.destroy();
       footnotePopover.destroy();
+      noteDialog.destroy();
       if (locationTimer !== null) clearTimeout(locationTimer);
       if (resizeFrame !== null && typeof globalThis.cancelAnimationFrame === 'function') {
         globalThis.cancelAnimationFrame(resizeFrame);

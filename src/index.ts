@@ -7,6 +7,8 @@ export type {
   ChapterRef,
   Direction,
   FontOption,
+  HighlightColorId,
+  HighlightNote,
   LocaleStrings,
   LocationState,
   ReaderInstance,
