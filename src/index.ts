@@ -3,6 +3,7 @@ export { KetabReaderElement, registerCustomElement } from './element';
 export { enStrings, faStrings, formatDate, formatNumber, resolveStrings } from './locales';
 export type {
   BookManifest,
+  Bookmark,
   ChapterRef,
   Direction,
   FontOption,
